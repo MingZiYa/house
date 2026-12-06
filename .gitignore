@@ -40,6 +40,12 @@ backups/
 mysql-data/
 .env
 
+### 配置文件：数据库密码/JWT 等敏感信息严禁入库 ###
+config/application.properties
+src/main/resources/application.properties
+!config/application.properties.example
+!src/main/resources/application.properties.example
+
 ### 打包产物（压缩包） - 严禁入库，GitHub 单文件限 100MB ###
 *.tar.gz
 *.tgz

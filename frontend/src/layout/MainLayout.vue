@@ -7,35 +7,50 @@
     <div v-if="isMobile" class="nav-mask" :class="{ show: mobileOpen }" @click="mobileOpen = false"></div>
 
     <!-- ===== 侧边栏 ===== -->
-    <el-aside :width="asideWidth" class="aside" :class="{ 'mobile-open': mobileOpen, mini: collapsed && !isMobile }">
+    <el-aside :width="asideWidth" class="aside" :class="{ 'mobile-open': mobileOpen, mini: sidebarMini && !isMobile }">
       <div class="brand">
         <div class="brand-badge"><el-icon :size="20"><HomeFilled /></el-icon></div>
-        <div class="brand-txt" v-show="!collapsed">
+        <div class="brand-txt" v-show="!sidebarMini">
           <div class="brand-title">x</div>
           <div class="brand-sub">Household Console</div>
         </div>
       </div>
 
-      <nav class="menu-wrap" :class="{ collapsed }">
-        <div v-for="g in visibleGroups" :key="g.label" class="menu-grp">
-          <div class="grp-label" v-show="!collapsed">{{ g.label }}</div>
-          <div v-for="p in g.items" :key="p" class="menu-item"
-               :class="{ active: isActive({ path: p }) }"
-               :style="isActive({ path: p }) ? { background: `linear-gradient(90deg, ${themeOf(p).primary}, ${themeOf(p).dark})` } : {}"
-               @click="onMenuClick(p)" :title="isExternal(p) ? labelOf(p) + '（新窗口打开）' : labelOf(p)">
-            <span class="m-ic" :style="isActive({ path: p }) ? {} : { background: themeOf(p).primary + '1f', borderColor: themeOf(p).primary + '38' }">
-              <el-icon :size="16"><component :is="iconOf(p)" /></el-icon>
-            </span>
-            <span class="m-label" v-show="!collapsed">{{ labelOf(p) }}</span>
-            <span class="m-ext" v-if="isExternal(p)" v-show="!collapsed"><el-icon :size="12"><Top /></el-icon></span>
-          </div>
-        </div>
-      </nav>
+      <el-menu
+        class="menu-wrap"
+        :default-active="route.path"
+        :collapse="sidebarMini"
+        :unique-opened="false"
+        background-color="transparent"
+        text-color="#c2cee2"
+        active-text-color="#ffffff"
+        @select="onMenuSelect">
+        <template v-for="g in visibleGroups" :key="g.label">
+          <!-- 只有一个子项的分组：直接渲染为菜单项（不用套 sub-menu） -->
+          <el-menu-item v-if="g.items.length === 1" :index="g.items[0]"
+                        :title="isExternal(g.items[0]) ? labelOf(g.items[0]) + '（新窗口打开）' : labelOf(g.items[0])">
+            <el-icon><component :is="g.icon" /></el-icon>
+            <template #title>{{ g.label === '工作台' ? labelOf(g.items[0]) : g.label }}</template>
+          </el-menu-item>
+          <!-- 多子项的分组：用 sub-menu 可折叠 -->
+          <el-sub-menu v-else :index="g.label">
+            <template #title>
+              <el-icon><component :is="g.icon" /></el-icon>
+              <span>{{ g.label }}</span>
+            </template>
+            <el-menu-item v-for="p in g.items" :key="p" :index="p"
+                          :title="isExternal(p) ? labelOf(p) + '（新窗口打开）' : labelOf(p)">
+              <el-icon><component :is="iconOf(p)" /></el-icon>
+              <template #title>{{ labelOf(p) }}<span v-if="isExternal(p)" class="m-ext"><el-icon :size="12"><Top /></el-icon></span></template>
+            </el-menu-item>
+          </el-sub-menu>
+        </template>
+      </el-menu>
 
       <div class="aside-foot">
-        <button class="edge-btn" :title="collapsed ? '展开侧栏' : '收起侧栏'" @click="collapsed = !collapsed">
-          <span class="eb-arrow">{{ collapsed ? '›' : '‹' }}</span>
-          <span class="eb-txt" v-show="!collapsed">收起侧栏</span>
+        <button class="edge-btn" :title="sidebarMini ? '展开侧栏' : '收起侧栏'" @click="sidebarMini = !sidebarMini">
+          <span class="eb-arrow">{{ sidebarMini ? '›' : '‹' }}</span>
+          <span class="eb-txt" v-show="!sidebarMini">收起侧栏</span>
         </button>
       </div>
     </el-aside>
@@ -161,11 +176,11 @@ import { isAdmin } from '../composables/usePerm'
 import DeathBadge from '../components/DeathBadge.vue'
 import YearSwitch from '../components/YearSwitch.vue'
 import PersonLookupDialog from '../components/PersonLookupDialog.vue'
-import { Search } from '@element-plus/icons-vue'
+import { Search, HomeFilled, Files, Present, User, DataAnalysis, Tools, Lock, Link } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
-const collapsed = ref(false)
+const sidebarMini = ref(false)   // true=侧栏整体折叠（72px 小图标态）
 const isMobile = ref(false)
 const mobileOpen = ref(false)
 const user = ref(getUser())
@@ -221,48 +236,65 @@ async function submitPwd() {
 
 // 主题色沿用原 static/css 项目映射，保证视觉连续性
 const MENUS = [
-  { path: '/',          icon: 'HomeFilled', label: '工作台', theme: { primary: '#6366f1', dark: '#4338ca' } },
-  { path: '/household', icon: 'UserFilled', label: '基本信息', theme: { primary: '#667eea', dark: '#4c51bf' } },
-  { path: '/medical',   icon: 'FirstAidKit', label: '医保信息',    theme: { primary: '#10b981', dark: '#059669' } },
-  { path: '/medical-collection', icon: 'Tickets', label: '医保征缴', theme: { primary: '#0d9488', dark: '#0f766e' } },
-  { path: '/medical-analysis', icon: 'TrendCharts', label: '参保分析', theme: { primary: '#059669', dark: '#047857' } },
-  { path: '/pension',   icon: 'Wallet', label: '养老保险',    theme: { primary: '#f59e0b', dark: '#d97706' } },
-  { path: '/dibao',     icon: 'Warning', label: '低保信息',    theme: { primary: '#ef4444', dark: '#dc2626' } },
-  { path: '/subsidy',   icon: 'Present', label: '两项补贴',    theme: { primary: '#14b8a6', dark: '#0d9488' } },
-  { path: '/tekun',     icon: 'Odometer', label: '特困信息',    theme: { primary: '#f59e0b', dark: '#d97706' } },
-  { path: '/gaoling',   icon: 'Medal', label: '高龄补贴',    theme: { primary: '#8b5cf6', dark: '#6d28d9' } },
-  { path: '/disability', icon: 'Document', label: '持证残疾人', theme: { primary: '#3b82f6', dark: '#2563eb' } },
-  { path: '/child', icon: 'User', label: '困境儿童保障', theme: { primary: '#ec4899', dark: '#be185d' } },
-  { path: '/student', icon: 'Reading', label: '大学生信息', theme: { primary: '#0ea5e9', dark: '#0284c7' } },
-  { path: '/employment', icon: 'Briefcase', label: '就业信息', theme: { primary: '#22c55e', dark: '#15803d' } },
-  { path: '/employment-analysis', icon: 'TrendCharts', label: '就业分析', theme: { primary: '#059669', dark: '#047857' } },
-  { path: '/financial', icon: 'CreditCard', label: '存折/银行卡', theme: { primary: '#10b981', dark: '#059669' } },
-  { path: '/todo-warning', icon: 'Bell', label: '待办预警', theme: { primary: '#f97316', dark: '#ea580c' } },
-  { path: '/household-overview', icon: 'Grid', label: '一户通', theme: { primary: '#0891b2', dark: '#0e7490' } },
-  { path: '/users', icon: 'Lock', label: '用户管理', theme: { primary: '#6366f1', dark: '#4338ca' } },
-  { path: '/access', icon: 'Lock', label: '访问审计', theme: { primary: '#0f766e', dark: '#115e59' } },
-  { path: '/data-check', icon: 'Monitor', label: '数据体检', theme: { primary: '#b91c1c', dark: '#7f1d1d' } },
-  { path: '/social-analysis', icon: 'DataAnalysis', label: '救助统计', theme: { primary: '#be185d', dark: '#9d174d' } },
-  { path: '/distribution-analysis', icon: 'TrendCharts', label: '救助分布', theme: { primary: '#059669', dark: '#047857' } },
-  { path: '/proof', icon: 'DocumentCopy', label: '证明开具', theme: { primary: '#ec4899', dark: '#be185d' } },
-  { path: '/help', icon: 'Reading', label: '帮助中心', theme: { primary: '#667eea', dark: '#4c51bf' } },
+  { path: '/',               icon: 'HomeFilled',     label: '工作台',        theme: { primary: '#6366f1', dark: '#4338ca' } },
+  { path: '/household',      icon: 'UserFilled',     label: '户籍档案',      theme: { primary: '#667eea', dark: '#4c51bf' } },
+  { path: '/financial',      icon: 'CreditCard',     label: '金融账户',      theme: { primary: '#10b981', dark: '#059669' } },
+  { path: '/medical',        icon: 'FirstAidKit',    label: '参保登记',      theme: { primary: '#10b981', dark: '#059669' } },
+  { path: '/medical-collection', icon: 'Tickets',   label: '参保缴费',      theme: { primary: '#0d9488', dark: '#0f766e' } },
+  { path: '/medical-analysis', icon: 'TrendCharts',  label: '参保统计',      theme: { primary: '#059669', dark: '#047857' } },
+  { path: '/pension',        icon: 'Wallet',         label: '养老保障',      theme: { primary: '#f59e0b', dark: '#d97706' } },
+  { path: '/dibao',          icon: 'Warning',        label: '最低生活保障',  theme: { primary: '#ef4444', dark: '#dc2626' } },
+  { path: '/subsidy',        icon: 'Present',        label: '残疾人两项补贴', theme: { primary: '#14b8a6', dark: '#0d9488' } },
+  { path: '/tekun',          icon: 'Odometer',       label: '特困人员救助',  theme: { primary: '#f59e0b', dark: '#d97706' } },
+  { path: '/gaoling',        icon: 'Medal',          label: '高龄老人津贴',  theme: { primary: '#8b5cf6', dark: '#6d28d9' } },
+  { path: '/disability',     icon: 'Document',       label: '残疾人管理',    theme: { primary: '#3b82f6', dark: '#2563eb' } },
+  { path: '/child',          icon: 'User',           label: '困境儿童',      theme: { primary: '#ec4899', dark: '#be185d' } },
+  { path: '/student',        icon: 'Reading',        label: '大学生信息',    theme: { primary: '#0ea5e9', dark: '#0284c7' } },
+  { path: '/employment',     icon: 'Briefcase',      label: '就业登记',      theme: { primary: '#22c55e', dark: '#15803d' } },
+  { path: '/employment-analysis', icon: 'TrendCharts', label: '就业统计',     theme: { primary: '#059669', dark: '#047857' } },
+  { path: '/todo-warning',   icon: 'Bell',           label: '待办提醒',      theme: { primary: '#f97316', dark: '#ea580c' } },
+  { path: '/household-overview', icon: 'Grid',      label: '一户通',        theme: { primary: '#0891b2', dark: '#0e7490' } },
+  { path: '/users',          icon: 'Lock',           label: '用户管理',      theme: { primary: '#6366f1', dark: '#4338ca' } },
+  { path: '/access',         icon: 'Lock',           label: '访问日志',      theme: { primary: '#0f766e', dark: '#115e59' } },
+  { path: '/data-check',     icon: 'Monitor',        label: '数据核查',      theme: { primary: '#b91c1c', dark: '#7f1d1d' } },
+  { path: '/social-analysis', icon: 'DataAnalysis',  label: '救助数据统计',  theme: { primary: '#be185d', dark: '#9d174d' } },
+  { path: '/distribution-analysis', icon: 'TrendCharts', label: '救助对象分布', theme: { primary: '#059669', dark: '#047857' } },
+  { path: '/proof',          icon: 'DocumentCopy',   label: '证明开具',      theme: { primary: '#ec4899', dark: '#be185d' } },
+  { path: '/help',           icon: 'Reading',        label: '使用帮助',      theme: { primary: '#667eea', dark: '#4c51bf' } },
 
-  { path: '/ext-yibao',  icon: 'Link', label: '医保平台', external: true, href: 'https://pss.ybj.hunan.gov.cn/hsa-gw/#/login', theme: { primary: '#0891b2', dark: '#0e7490' } },
-  { path: '/ext-renshe', icon: 'OfficeBuilding', label: '人社平台', external: true, href: 'https://ggfw.rst.hunan.gov.cn/neaf-base/#/login', theme: { primary: '#f97316', dark: '#ea580c' } }
+  { path: '/ext-yibao',      icon: 'Link',           label: '医保服务平台',  external: true, href: 'https://pss.ybj.hunan.gov.cn/hsa-gw/#/login', theme: { primary: '#0891b2', dark: '#0e7490' } },
+  { path: '/ext-renshe',     icon: 'OfficeBuilding', label: '人社服务平台',  external: true, href: 'https://ggfw.rst.hunan.gov.cn/neaf-base/#/login', theme: { primary: '#f97316', dark: '#ea580c' } }
 ]
 
-// 侧栏分区（只影响展示顺序，path 必须与 MENUS 一一对应）
+// 侧栏分区（按民政/社保业务域分组）
 const GROUPS = [
-  { label: '工作台', items: ['/'] },
-  { label: '基础档案', items: ['/household', '/medical', '/medical-collection', '/medical-analysis', '/pension', '/financial', '/employment', '/employment-analysis'] },
-  { label: '救助补贴', items: ['/dibao', '/tekun', '/gaoling', '/subsidy'] },
-  { label: '专项人群', items: ['/disability', '/child', '/student'] },
-  { label: '工作台', items: ['/todo-warning', '/household-overview'] },
-  { label: '统计分析', items: ['/social-analysis', '/distribution-analysis'] },
-  { label: '🔨 常用工具', items: ['/proof', '/help'] },
-  { label: '系统', items: ['/users', '/access', '/data-check'] },
-  { label: '外部平台', items: ['/ext-yibao', '/ext-renshe'] }
+  { label: '工作台',       icon: 'HomeFilled',    items: ['/', '/todo-warning', '/household-overview'] },
+  { label: '居民档案',     icon: 'Files',         items: ['/household', '/financial', '/student'] },
+  { label: '医疗保障',     icon: 'FirstAidKit',   items: ['/medical', '/medical-collection', '/medical-analysis'] },
+  { label: '养老保障',     icon: 'Wallet',        items: ['/pension'] },
+  { label: '社会救助',     icon: 'Present',       items: ['/dibao', '/tekun', '/gaoling', '/subsidy', '/child'] },
+  { label: '残疾人管理',   icon: 'Document',      items: ['/disability'] },
+  { label: '就业服务',     icon: 'Briefcase',     items: ['/employment', '/employment-analysis'] },
+  { label: '数据统计',     icon: 'DataAnalysis',  items: ['/social-analysis', '/distribution-analysis'] },
+  { label: '便民工具',     icon: 'Tools',         items: ['/proof', '/help'] },
+  { label: '系统管理',     icon: 'Lock',          items: ['/users', '/access', '/data-check'] },
+  { label: '外部系统',     icon: 'Link',          items: ['/ext-yibao', '/ext-renshe'] }
 ]
+
+// ===== 菜单选择 =====
+function onMenuSelect(index) {
+  const m = metaOf(index)
+  if (m?.external) { window.open(m.href, '_blank', 'noopener'); return }
+  if (index !== route.path) router.push(index)
+}
+
+// ===== 侧栏整体折叠状态（记忆到 localStorage）=====
+sidebarMini.value = (() => {
+  try { return localStorage.getItem('house.sidebar.mini') === '1' } catch { return false }
+})()
+watch(sidebarMini, (v) => {
+  try { localStorage.setItem('house.sidebar.mini', v ? '1' : '0') } catch {}
+})
 
 // 用户管理仅 ADMIN 可见；非管理员从侧栏剔除该分区
 // ★ 改成走 usePerm 的 isAdmin：它读的是同步后的本地 user，与 v-perm 指令同一判定源，
@@ -285,11 +317,6 @@ const themeOf = (p) => metaOf(p).theme
 const isActive = (m) => m.path === route.path
 const push = (p) => { if (p !== route.path) router.push(p) }
 const isExternal = (p) => !!metaOf(p).external
-function onMenuClick(p) {
-  const m = metaOf(p)
-  if (m.external) { window.open(m.href, '_blank', 'noopener'); return }
-  push(p)
-}
 
 // 未选中的胶囊用模块色点标识，选中的胶囊整颗渐变、白点
 const chipDot = (p) => isActive({ path: p }) ? {} : { background: themeOf(p).primary }
@@ -328,7 +355,7 @@ function onStripWheel(e) {
 }
 
 // 移动端固定用抽屉（248px），桌面端跟随 collapsed
-const asideWidth = computed(() => (isMobile.value ? '248px' : collapsed.value ? '72px' : '248px'))
+const asideWidth = computed(() => (isMobile.value ? '248px' : sidebarMini.value ? '72px' : '248px'))
 function onResize() {
   isMobile.value = window.innerWidth <= 768
   if (!isMobile.value) mobileOpen.value = false
@@ -459,13 +486,41 @@ watch(currentTheme, (t) => {
   overflow-x: hidden; overflow-y: auto;
   scrollbar-width: thin;
 }
-.menu-grp + .menu-grp { margin-top: 12px; }
-.grp-label {
+.menu-grp + .menu-grp { margin-top: 8px; }
+.grp-header {
   position: relative;
-  padding: 10px 12px 7px;
-  font-size: 10px; font-weight: 600; letter-spacing: 0.16em;
-  color: #7c8db0; text-transform: uppercase; user-select: none;
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px 6px;
+  font-size: 12px; font-weight: 600;
+  color: #7c8db0; letter-spacing: 0.06em;
+  cursor: pointer; user-select: none;
+  border-radius: 8px;
+  transition: background 0.2s, color 0.2s;
 }
+.grp-header:hover { color: #c2cee2; background: rgba(255,255,255,0.05); }
+.grp-header.active { color: #fff; background: rgba(var(--primary-rgb), 0.12); }
+.grp-icon { opacity: 0.7; }
+.grp-header.active .grp-icon { opacity: 1; }
+.grp-arrow {
+  margin-left: auto; opacity: 0.5;
+  transition: transform 0.25s ease;
+}
+.grp-arrow.folded { transform: rotate(-90deg); }
+.grp-items {
+  display: flex; flex-direction: column; gap: 1px;
+  padding-left: 4px;
+  overflow: hidden;
+}
+.grp-mini-trigger {
+  display: flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; margin: 2px auto;
+  border-radius: 10px;
+  cursor: pointer; color: #c2cee2;
+  transition: background 0.2s, color 0.2s;
+}
+.grp-mini-trigger:hover { background: rgba(255,255,255,0.08); color: #fff; }
+/* 覆盖掉旧的单独 grp-label 样式 */
+.grp-label { font-size: inherit; letter-spacing: inherit; text-transform: none; padding: 0; }
 .grp-count {
   display: inline-flex; align-items: center; justify-content: center;
   margin-left: 7px; padding: 0 6px; height: 15px;
@@ -519,6 +574,8 @@ watch(currentTheme, (t) => {
 .menu-wrap.collapsed .menu-item { padding: 9px 0; justify-content: center; gap: 0; }
 .menu-wrap.collapsed .m-ic { width: 32px; height: 32px; }
 .aside.mini .grp-count { display: none; }
+.menu-wrap.collapsed .menu-grp { margin-top: 4px; }
+.menu-wrap.collapsed .grp-items { display: none; }
 
 .aside-foot {
   flex: none; z-index: 2;
@@ -731,4 +788,52 @@ watch(currentTheme, (t) => {
   max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .user-chip:hover { color: var(--primary); border-color: rgba(var(--primary-rgb), .4); }
+
+/* ===== Element Plus el-menu 暗色适配 ===== */
+.menu-wrap.el-menu {
+  border-right: none !important;
+  padding: 4px var(--pad) 14px;
+}
+.menu-wrap.el-menu :deep(.el-menu-item),
+.menu-wrap.el-menu :deep(.el-sub-menu__title) {
+  height: 40px; line-height: 40px;
+  border-radius: 10px; margin: 2px 0;
+  color: #c2cee2 !important;
+  font-size: 13.5px;
+  transition: background 0.2s, color 0.2s;
+}
+.menu-wrap.el-menu :deep(.el-menu-item:hover),
+.menu-wrap.el-menu :deep(.el-sub-menu__title:hover) {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #fff !important;
+}
+.menu-wrap.el-menu :deep(.el-menu-item.is-active) {
+  background: linear-gradient(90deg, var(--primary), var(--primary-dark)) !important;
+  color: #fff !important;
+  font-weight: 600;
+  box-shadow: 0 6px 16px -6px rgba(var(--primary-rgb), 0.7);
+}
+.menu-wrap.el-menu :deep(.el-sub-menu .el-menu-item) {
+  padding-left: 52px !important;
+  min-width: 0;
+}
+.menu-wrap.el-menu :deep(.el-sub-menu .el-menu-item:first-child) {
+  margin-top: 2px;
+}
+.menu-wrap.el-menu :deep(.el-sub-menu .el-menu-item:last-child) {
+  margin-bottom: 2px;
+}
+.menu-wrap.el-menu :deep(.el-icon) {
+  font-size: 16px; margin-right: 8px;
+}
+.menu-wrap.el-menu :deep(.el-sub-menu__title .el-icon:last-child) {
+  margin-right: 0; margin-left: auto; font-size: 12px;
+  opacity: 0.6;
+}
+.menu-wrap.el-menu :deep(.is-active .el-icon) {
+  margin-right: 8px;
+}
+.menu-wrap.el-menu :deep(.el-sub-menu .m-ext) {
+  margin-left: auto; opacity: 0.6;
+}
 </style>
