@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.FinancialInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.FinancialInfo">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="bank_name" property="bankName"/>
+        <result column="bank_account" property="bankAccount"/>
+        <result column="account_type" property="accountType"/>
+        <result column="account_status" property="accountStatus"/>
+        <result column="balance" property="balance"/>
+        <result column="monthly_income" property="monthlyIncome"/>
+        <result column="monthly_expense" property="monthlyExpense"/>
+        <result column="open_date" property="openDate"/>
+        <result column="open_branch" property="openBranch"/>
+        <result column="card_type" property="cardType"/>
+        <result column="subsidy_type" property="subsidyType"/>
+        <result column="subsidy_amount" property="subsidyAmount"/>
+        <result column="subsidy_date" property="subsidyDate"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        f.id, f.id_card, f.bank_name, f.bank_account, f.account_type,
+        f.account_status, f.balance, f.monthly_income, f.monthly_expense,
+        f.open_date, f.open_branch, f.card_type,
+        f.subsidy_type, f.subsidy_amount, f.subsidy_date, f.remark,
+        f.create_time, f.update_time,
+        h.name as household_name, h.household_no, h.group_name
+    </sql>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM financial_info f
+        LEFT JOIN household h ON f.id_card = h.id_card
+        WHERE f.id_card = #{idCard}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM financial_info f
+        LEFT JOIN household h ON f.id_card = h.id_card
+        ORDER BY f.create_time DESC
+    </select>
+
+    <sql id="Find_From">
+        FROM financial_info f
+        LEFT JOIN household h ON f.id_card = h.id_card
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR f.id_card LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="bank != null and bank != ''">AND f.bank_name = #{bank}</if>
+            <if test="type != null and type != ''">AND f.account_type = #{type}</if>
+            <if test="status != null and status != ''">AND f.account_status = #{status}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </sql>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY f.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY ${sortColumn} ${sortDir}, f.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               COUNT(DISTINCT f.id_card) AS personCount,
+               IFNULL(SUM(f.balance), 0)        AS balanceTotal,
+               IFNULL(SUM(f.subsidy_amount), 0) AS subsidyTotal
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO financial_info (
+            id_card, bank_name, bank_account, account_type, account_status,
+            balance, monthly_income, monthly_expense,
+            open_date, open_branch, card_type,
+            subsidy_type, subsidy_amount, subsidy_date, remark
+        ) VALUES (
+            #{idCard}, #{bankName}, #{bankAccount}, #{accountType}, #{accountStatus},
+            #{balance}, #{monthlyIncome}, #{monthlyExpense},
+            #{openDate}, #{openBranch}, #{cardType},
+            #{subsidyType}, #{subsidyAmount}, #{subsidyDate}, #{remark}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE financial_info
+        <set>
+            <if test="bankName != null">bank_name = #{bankName},</if>
+            <if test="bankAccount != null">bank_account = #{bankAccount},</if>
+            <if test="accountType != null">account_type = #{accountType},</if>
+            <if test="accountStatus != null">account_status = #{accountStatus},</if>
+            <if test="balance != null">balance = #{balance},</if>
+            <if test="monthlyIncome != null">monthly_income = #{monthlyIncome},</if>
+            <if test="monthlyExpense != null">monthly_expense = #{monthlyExpense},</if>
+            <if test="openDate != null">open_date = #{openDate},</if>
+            <if test="openBranch != null">open_branch = #{openBranch},</if>
+            <if test="cardType != null">card_type = #{cardType},</if>
+            <if test="subsidyType != null">subsidy_type = #{subsidyType},</if>
+            <if test="subsidyAmount != null">subsidy_amount = #{subsidyAmount},</if>
+            <if test="subsidyDate != null">subsidy_date = #{subsidyDate},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM financial_info WHERE id = #{id}
+    </delete>
+
+</mapper>

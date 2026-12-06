@@ -1,0 +1,269 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.BusinessWarningMapper">
+
+    <sql id="Alive">
+        h.status NOT LIKE '%死亡%' AND h.status NOT LIKE '%去世%' AND h.status NOT LIKE '%身故%'
+    </sql>
+
+    <sql id="ActiveStatus">
+        (col IS NULL OR TRIM(col) = ''
+         OR (col NOT LIKE '%停%' AND col NOT LIKE '%注销%' AND col NOT LIKE '%终止%'))
+    </sql>
+
+    <select id="summary" resultType="java.util.LinkedHashMap">
+        SELECT
+            (SELECT COUNT(*) FROM (
+                SELECT DISTINCT d.id_card
+                FROM dibao_info d JOIN household h ON h.id_card = d.id_card
+                JOIN tekun_info t ON t.id_card = d.id_card
+                WHERE <include refid="Alive"/>
+                  AND COALESCE(d.dibao_status,'正常') NOT IN ('停保','暂停')
+                  AND (t.tekun_status IS NULL OR TRIM(t.tekun_status) = ''
+                       OR (t.tekun_status NOT LIKE '%停%' AND t.tekun_status NOT LIKE '%注销%' AND t.tekun_status NOT LIKE '%终止%'))
+            ) x) AS dupBenefit,
+
+            (SELECT COUNT(*) FROM gaoling_info g
+             JOIN household h ON h.id_card = g.id_card
+             WHERE g.age &lt; 80 AND <include refid="Alive"/>
+               AND (g.gaoling_status IS NULL OR TRIM(g.gaoling_status) = ''
+                    OR (g.gaoling_status NOT LIKE '%停%' AND g.gaoling_status NOT LIKE '%注销%' AND g.gaoling_status NOT LIKE '%终止%'))) AS gaolingUnderage,
+
+            (SELECT COUNT(*) FROM student_info s
+             JOIN employment_info e ON e.id_card = s.id_card
+             JOIN household h ON h.id_card = s.id_card
+             WHERE s.study_status = '在读' AND e.employment_status = '已就业'
+               AND <include refid="Alive"/>) AS studentEmployed,
+
+            (SELECT COUNT(*) FROM (
+                SELECT g.id_card FROM gaoling_info g JOIN household h ON h.id_card = g.id_card
+                WHERE g.end_date IS NOT NULL AND g.end_date &lt; CURDATE()
+                  AND <include refid="Alive"/>
+                  AND (g.gaoling_status IS NULL OR TRIM(g.gaoling_status) = ''
+                       OR (g.gaoling_status NOT LIKE '%停%' AND g.gaoling_status NOT LIKE '%注销%' AND g.gaoling_status NOT LIKE '%终止%'))
+                UNION ALL
+                SELECT d.id_card FROM dibao_info d JOIN household h ON h.id_card = d.id_card
+                WHERE d.end_date IS NOT NULL AND d.end_date &lt; CURDATE()
+                  AND <include refid="Alive"/>
+                  AND COALESCE(d.dibao_status,'正常') NOT IN ('停保','暂停')
+                UNION ALL
+                SELECT t.id_card FROM tekun_info t JOIN household h ON h.id_card = t.id_card
+                WHERE t.end_date IS NOT NULL AND t.end_date &lt; CURDATE()
+                  AND <include refid="Alive"/>
+                  AND (t.tekun_status IS NULL OR TRIM(t.tekun_status) = ''
+                       OR (t.tekun_status NOT LIKE '%停%' AND t.tekun_status NOT LIKE '%注销%' AND t.tekun_status NOT LIKE '%终止%'))
+                UNION ALL
+                SELECT sub.id_card FROM subsidy_info sub JOIN household h ON h.id_card = sub.id_card
+                WHERE <include refid="Alive"/>
+                  AND ((sub.living_end_date IS NOT NULL AND sub.living_end_date &lt; CURDATE() AND sub.living_status = '正常')
+                    OR (sub.nursing_end_date IS NOT NULL AND sub.nursing_end_date &lt; CURDATE() AND sub.nursing_status = '正常'))
+            ) exp) AS expiredBenefits,
+
+            -- 高龄到龄提醒：提前 2 个月内满 80 岁还没有高龄补贴记录
+            (SELECT COUNT(*) FROM household h
+             WHERE <include refid="Alive"/>
+               AND h.status != '注销'
+               AND h.id_card IS NOT NULL AND LENGTH(h.id_card) = 18
+               AND TIMESTAMPDIFF(YEAR, STR_TO_DATE(SUBSTRING(h.id_card,7,8),'%Y%m%d'), CURDATE()) &lt; 80
+               AND TIMESTAMPDIFF(YEAR, STR_TO_DATE(SUBSTRING(h.id_card,7,8),'%Y%m%d'), DATE_ADD(CURDATE(), INTERVAL 60 DAY)) &gt;= 80
+               AND NOT EXISTS (SELECT 1 FROM gaoling_info g WHERE g.id_card = h.id_card))
+            AS gaolingUpcoming,
+
+            -- 残疾证到期提醒：30 天内有效期届满
+            (SELECT COUNT(*) FROM disability_info d JOIN household h ON h.id_card = d.id_card
+             WHERE <include refid="Alive"/>
+               AND d.validity_end IS NOT NULL
+               AND d.validity_end BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+               AND (d.certify_status IS NULL OR d.certify_status NOT LIKE '%注销%'))
+            AS disabilityExpiring,
+
+            -- 待遇即将到期：30 天内到期（提前准备）
+            (SELECT COUNT(*) FROM (
+                SELECT g.id_card FROM gaoling_info g JOIN household h ON h.id_card = g.id_card
+                WHERE g.end_date IS NOT NULL AND g.end_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                  AND <include refid="Alive"/>
+                  AND (g.gaoling_status IS NULL OR g.gaoling_status NOT LIKE '%停%' AND g.gaoling_status NOT LIKE '%注销%')
+                UNION ALL
+                SELECT d.id_card FROM dibao_info d JOIN household h ON h.id_card = d.id_card
+                WHERE d.end_date IS NOT NULL AND d.end_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                  AND <include refid="Alive"/>
+                  AND COALESCE(d.dibao_status,'正常') NOT IN ('停保','暂停')
+                UNION ALL
+                SELECT t.id_card FROM tekun_info t JOIN household h ON h.id_card = t.id_card
+                WHERE t.end_date IS NOT NULL AND t.end_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                  AND <include refid="Alive"/>
+                  AND (t.tekun_status IS NULL OR t.tekun_status NOT LIKE '%停%' AND t.tekun_status NOT LIKE '%注销%')
+            ) x) AS benefitExpiringSoon,
+
+            -- 一人多户档案：同一身份证在 household 表中出现多次
+            (SELECT COUNT(*) FROM (
+                SELECT id_card FROM household WHERE status != '注销' AND id_card IS NOT NULL
+                GROUP BY id_card HAVING COUNT(*) &gt; 1
+            ) x) AS dupHousehold
+    </select>
+
+    <select id="findDetail" resultType="java.util.LinkedHashMap">
+        <choose>
+            <when test="type == 'dup_benefit'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName,
+                       d.dibao_status AS dibaoStatus, d.end_date AS dibaoEndDate,
+                       t.tekun_status AS tekunStatus, t.end_date AS tekunEndDate
+                FROM dibao_info d
+                JOIN household h ON h.id_card = d.id_card
+                JOIN tekun_info t ON t.id_card = d.id_card
+                WHERE <include refid="Alive"/>
+                  AND COALESCE(d.dibao_status,'正常') NOT IN ('停保','暂停')
+                  AND (t.tekun_status IS NULL OR TRIM(t.tekun_status) = ''
+                       OR (t.tekun_status NOT LIKE '%停%' AND t.tekun_status NOT LIKE '%注销%' AND t.tekun_status NOT LIKE '%终止%'))
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <when test="type == 'gaoling_underage'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, g.age AS age,
+                       g.gaoling_status AS treatmentStatus, g.approval_date AS approvalDate,
+                       g.monthly_amount AS monthlyAmount
+                FROM gaoling_info g
+                JOIN household h ON h.id_card = g.id_card
+                WHERE g.age &lt; 80 AND <include refid="Alive"/>
+                  AND (g.gaoling_status IS NULL OR TRIM(g.gaoling_status) = ''
+                       OR (g.gaoling_status NOT LIKE '%停%' AND g.gaoling_status NOT LIKE '%注销%' AND g.gaoling_status NOT LIKE '%终止%'))
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <when test="type == 'student_employed'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, s.school AS school,
+                       s.study_status AS studyStatus, e.employment_status AS employmentStatus,
+                       e.employer AS employer
+                FROM student_info s
+                JOIN employment_info e ON e.id_card = s.id_card
+                JOIN household h ON h.id_card = s.id_card
+                WHERE s.study_status = '在读' AND e.employment_status = '已就业'
+                  AND <include refid="Alive"/>
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <when test="type == 'gaoling_upcoming'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName,
+                       TIMESTAMPDIFF(YEAR, STR_TO_DATE(SUBSTRING(h.id_card,7,8),'%Y%m%d'), CURDATE()) AS currentAge,
+                       DATE_FORMAT(DATE_ADD(STR_TO_DATE(SUBSTRING(h.id_card,7,8),'%Y%m%d'), INTERVAL 80 YEAR), '%Y年%m月') AS willBe80Month
+                FROM household h
+                WHERE <include refid="Alive"/>
+                  AND h.status != '注销'
+                  AND h.id_card IS NOT NULL AND LENGTH(h.id_card) = 18
+                  AND TIMESTAMPDIFF(YEAR, STR_TO_DATE(SUBSTRING(h.id_card,7,8),'%Y%m%d'), CURDATE()) &lt; 80
+                  AND TIMESTAMPDIFF(YEAR, STR_TO_DATE(SUBSTRING(h.id_card,7,8),'%Y%m%d'), DATE_ADD(CURDATE(), INTERVAL 60 DAY)) &gt;= 80
+                  AND NOT EXISTS (SELECT 1 FROM gaoling_info g WHERE g.id_card = h.id_card)
+                ORDER BY DATE_ADD(STR_TO_DATE(SUBSTRING(h.id_card,7,8),'%Y%m%d'), INTERVAL 80 YEAR), h.group_name
+                LIMIT 200
+            </when>
+            <when test="type == 'disability_expiring'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName,
+                       d.disability_category AS disabilityCategory,
+                       d.disability_level AS disabilityLevel,
+                       d.certify_status AS certifyStatus,
+                       d.validity_end AS validityEnd
+                FROM disability_info d JOIN household h ON h.id_card = d.id_card
+                WHERE <include refid="Alive"/>
+                  AND d.validity_end IS NOT NULL
+                  AND d.validity_end BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                  AND (d.certify_status IS NULL OR d.certify_status NOT LIKE '%注销%')
+                ORDER BY d.validity_end, h.group_name
+                LIMIT 200
+            </when>
+            <when test="type == 'benefit_expiring_soon'">
+                SELECT idCard, name, householdNo, groupName, benefit, treatmentStatus, endDate
+                FROM (
+                    SELECT g.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                           h.group_name AS groupName, '高龄补贴' AS benefit,
+                           g.gaoling_status AS treatmentStatus, g.end_date AS endDate
+                    FROM gaoling_info g JOIN household h ON h.id_card = g.id_card
+                    WHERE g.end_date IS NOT NULL AND g.end_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                      AND <include refid="Alive"/>
+                      AND (g.gaoling_status IS NULL OR g.gaoling_status NOT LIKE '%停%' AND g.gaoling_status NOT LIKE '%注销%')
+                    UNION ALL
+                    SELECT d.id_card, h.name, h.household_no, h.group_name, '低保',
+                           d.dibao_status, d.end_date
+                    FROM dibao_info d JOIN household h ON h.id_card = d.id_card
+                    WHERE d.end_date IS NOT NULL AND d.end_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                      AND <include refid="Alive"/>
+                      AND COALESCE(d.dibao_status,'正常') NOT IN ('停保','暂停')
+                    UNION ALL
+                    SELECT t.id_card, h.name, h.household_no, h.group_name, '特困',
+                           t.tekun_status, t.end_date
+                    FROM tekun_info t JOIN household h ON h.id_card = t.id_card
+                    WHERE t.end_date IS NOT NULL AND t.end_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+                      AND <include refid="Alive"/>
+                      AND (t.tekun_status IS NULL OR t.tekun_status NOT LIKE '%停%' AND t.tekun_status NOT LIKE '%注销%')
+                ) combined
+                ORDER BY endDate, groupName
+                LIMIT 200
+            </when>
+            <when test="type == 'dup_household'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, h.address AS address, h.status AS status,
+                       x.cnt AS copyCount
+                FROM household h
+                JOIN (SELECT id_card, COUNT(*) AS cnt FROM household WHERE status != '注销' GROUP BY id_card HAVING COUNT(*) > 1) x
+                  ON x.id_card = h.id_card
+                WHERE h.status != '注销'
+                ORDER BY h.id_card, h.household_no
+                LIMIT 200
+            </when>
+            <when test="type == 'expired_benefits'">
+                SELECT idCard, name, householdNo, groupName, benefit, treatmentStatus, endDate
+                FROM (
+                    SELECT g.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                           h.group_name AS groupName, '高龄补贴' AS benefit,
+                           g.gaoling_status AS treatmentStatus, g.end_date AS endDate
+                    FROM gaoling_info g JOIN household h ON h.id_card = g.id_card
+                    WHERE g.end_date IS NOT NULL AND g.end_date &lt; CURDATE()
+                      AND <include refid="Alive"/>
+                      AND (g.gaoling_status IS NULL OR TRIM(g.gaoling_status) = ''
+                           OR (g.gaoling_status NOT LIKE '%停%' AND g.gaoling_status NOT LIKE '%注销%' AND g.gaoling_status NOT LIKE '%终止%'))
+                    UNION ALL
+                    SELECT d.id_card, h.name, h.household_no, h.group_name, '低保',
+                           d.dibao_status, d.end_date
+                    FROM dibao_info d JOIN household h ON h.id_card = d.id_card
+                    WHERE d.end_date IS NOT NULL AND d.end_date &lt; CURDATE()
+                      AND <include refid="Alive"/>
+                      AND COALESCE(d.dibao_status,'正常') NOT IN ('停保','暂停')
+                    UNION ALL
+                    SELECT t.id_card, h.name, h.household_no, h.group_name, '特困',
+                           t.tekun_status, t.end_date
+                    FROM tekun_info t JOIN household h ON h.id_card = t.id_card
+                    WHERE t.end_date IS NOT NULL AND t.end_date &lt; CURDATE()
+                      AND <include refid="Alive"/>
+                      AND (t.tekun_status IS NULL OR TRIM(t.tekun_status) = ''
+                           OR (t.tekun_status NOT LIKE '%停%' AND t.tekun_status NOT LIKE '%注销%' AND t.tekun_status NOT LIKE '%终止%'))
+                    UNION ALL
+                    SELECT sub.id_card, h.name, h.household_no, h.group_name,
+                           CONCAT_WS('/',
+                               CASE WHEN sub.living_end_date IS NOT NULL AND sub.living_end_date &lt; CURDATE() AND sub.living_status = '正常' THEN '生活补贴' END,
+                               CASE WHEN sub.nursing_end_date IS NOT NULL AND sub.nursing_end_date &lt; CURDATE() AND sub.nursing_status = '正常' THEN '护理补贴' END
+                           ),
+                           CONCAT_WS('/',
+                               CASE WHEN sub.living_status = '正常' THEN sub.living_status END,
+                               CASE WHEN sub.nursing_status = '正常' THEN sub.nursing_status END
+                           ),
+                           GREATEST(IFNULL(sub.living_end_date,'0000-01-01'), IFNULL(sub.nursing_end_date,'0000-01-01'))
+                    FROM subsidy_info sub JOIN household h ON h.id_card = sub.id_card
+                    WHERE <include refid="Alive"/>
+                      AND ((sub.living_end_date IS NOT NULL AND sub.living_end_date &lt; CURDATE() AND sub.living_status = '正常')
+                        OR (sub.nursing_end_date IS NOT NULL AND sub.nursing_end_date &lt; CURDATE() AND sub.nursing_status = '正常'))
+                ) combined
+                ORDER BY groupName, name
+                LIMIT 200
+            </when>
+            <otherwise>
+                SELECT 1 WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>

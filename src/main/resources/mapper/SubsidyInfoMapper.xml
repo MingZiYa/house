@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.SubsidyInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.SubsidyInfo">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="disability_no" property="disabilityNo"/>
+        <result column="disability_category" property="disabilityCategory"/>
+        <result column="disability_level" property="disabilityLevel"/>
+        <result column="living_amount" property="livingAmount"/>
+        <result column="living_status" property="livingStatus"/>
+        <result column="living_approval_date" property="livingApprovalDate"/>
+        <result column="living_end_date" property="livingEndDate"/>
+        <result column="nursing_amount" property="nursingAmount"/>
+        <result column="nursing_status" property="nursingStatus"/>
+        <result column="nursing_approval_date" property="nursingApprovalDate"/>
+        <result column="nursing_end_date" property="nursingEndDate"/>
+        <result column="bank_account" property="bankAccount"/>
+        <result column="bank_name" property="bankName"/>
+        <result column="payment_cycle" property="paymentCycle"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+        <result column="contact_phone" property="contactPhone"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        s.id, s.id_card, s.disability_no, s.disability_category, s.disability_level,
+        s.living_amount, s.living_status, s.living_approval_date, s.living_end_date,
+        s.nursing_amount, s.nursing_status, s.nursing_approval_date, s.nursing_end_date,
+        s.bank_account, s.bank_name, s.payment_cycle,
+        s.remark, s.create_time, s.update_time,
+        h.name as household_name, h.household_no, h.group_name,
+        h.phone as contact_phone
+    </sql>
+
+    <sql id="Find_From">
+        FROM subsidy_info s
+        LEFT JOIN household h ON s.id_card = h.id_card
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR s.id_card LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">AND s.disability_category = #{category}</if>
+            <if test="level != null and level != ''">AND s.disability_level = #{level}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+            <!-- 补贴类型筛选。★「享受」判定严格 status='正常'，与 summaryByConditions 的 livingCount/nursingCount 同口径；
+                 「办理中」尚未发放，不算享受（对齐 SubsidyInfoService.enjoys）。
+                 both = 两条线同时正常（双向享受），是交集，故三档人数之和会大于总数。 -->
+            <choose>
+                <when test="kind == 'both'">AND s.living_status = '正常' AND s.nursing_status = '正常'</when>
+                <when test="kind == 'living'">AND s.living_status = '正常'</when>
+                <when test="kind == 'nursing'">AND s.nursing_status = '正常'</when>
+            </choose>
+        </where>
+    </sql>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        WHERE s.id_card = #{idCard}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        ORDER BY s.create_time DESC
+    </select>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY s.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY ${sortColumn} ${sortDir}, s.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               <!-- 补贴人数：至少享受一条线。★ 刻意不等于 COUNT(*) —— 台账里两条线都停发的人仍在册，
+                    但他们现在不领钱，报上去就是虚数。 -->
+               SUM(CASE WHEN s.living_status = '正常' OR  s.nursing_status = '正常' THEN 1 ELSE 0 END) AS enjoyCount,
+               <!-- 两项补贴人数：既享受生活又享受护理，与 Find_Where 里 kind='both' 完全同口径。 -->
+               SUM(CASE WHEN s.living_status = '正常' AND s.nursing_status = '正常' THEN 1 ELSE 0 END) AS bothCount,
+               SUM(CASE WHEN s.living_status = '正常' THEN 1 ELSE 0 END) AS livingCount,
+               SUM(CASE WHEN s.nursing_status = '正常' THEN 1 ELSE 0 END) AS nursingCount,
+               IFNULL(SUM(CASE WHEN s.living_status = '正常' THEN IFNULL(s.living_amount,0) ELSE 0 END)
+                    + SUM(CASE WHEN s.nursing_status = '正常' THEN IFNULL(s.nursing_amount,0) ELSE 0 END), 0) AS monthlyTotal
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <select id="findLivingMissing" resultType="java.util.LinkedHashMap">
+        SELECT d.id_card AS idCard, h.name AS name, h.group_name AS groupName,
+               h.phone AS contactPhone, d.disability_category AS disabilityCategory,
+               d.disability_level AS disabilityLevel,
+               (SELECT si.living_status FROM subsidy_info si WHERE si.id_card = d.id_card
+                 ORDER BY si.id DESC LIMIT 1) AS curStatus
+        FROM disability_info d
+        JOIN household h ON d.id_card = h.id_card
+        WHERE d.certify_status IN ('持证','有效','正常')
+          AND h.is_dibao = 1
+          AND IFNULL(h.is_tekun, 0) = 0
+          AND IFNULL(h.is_guer, 0) = 0
+          AND IFNULL(h.is_wfry, 0) = 0
+        <include refid="com.hp.house.mapper.HouseholdMapper.ExcludeAbnormalHousehold"/>
+          AND NOT EXISTS (SELECT 1 FROM subsidy_info s WHERE s.id_card = d.id_card AND s.living_status = '正常')
+        ORDER BY h.group_name, d.id_card
+    </select>
+
+    <select id="findNursingMissing" resultType="java.util.LinkedHashMap">
+        SELECT d.id_card AS idCard, h.name AS name, h.group_name AS groupName,
+               h.phone AS contactPhone, d.disability_category AS disabilityCategory,
+               d.disability_level AS disabilityLevel,
+               (SELECT si.nursing_status FROM subsidy_info si WHERE si.id_card = d.id_card
+                 ORDER BY si.id DESC LIMIT 1) AS curStatus
+        FROM disability_info d
+        JOIN household h ON d.id_card = h.id_card
+        WHERE d.certify_status IN ('持证','有效','正常')
+          AND d.disability_level IN ('一级','二级')
+          AND IFNULL(h.is_tekun, 0) = 0
+        <include refid="com.hp.house.mapper.HouseholdMapper.ExcludeAbnormalHousehold"/>
+          AND NOT EXISTS (SELECT 1 FROM subsidy_info s WHERE s.id_card = d.id_card AND s.nursing_status = '正常')
+        ORDER BY h.group_name, d.id_card
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO subsidy_info (
+            id_card, disability_no, disability_category, disability_level,
+            living_amount, living_status, living_approval_date, living_end_date,
+            nursing_amount, nursing_status, nursing_approval_date, nursing_end_date,
+            bank_account, bank_name, payment_cycle,
+            remark
+        ) VALUES (
+            #{idCard}, #{disabilityNo}, #{disabilityCategory}, #{disabilityLevel},
+            #{livingAmount}, #{livingStatus}, #{livingApprovalDate}, #{livingEndDate},
+            #{nursingAmount}, #{nursingStatus}, #{nursingApprovalDate}, #{nursingEndDate},
+            #{bankAccount}, #{bankName}, #{paymentCycle},
+            #{remark}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE subsidy_info
+        <set>
+            <if test="disabilityNo != null">disability_no = #{disabilityNo},</if>
+            <if test="disabilityCategory != null">disability_category = #{disabilityCategory},</if>
+            <if test="disabilityLevel != null">disability_level = #{disabilityLevel},</if>
+            <if test="livingAmount != null">living_amount = #{livingAmount},</if>
+            <if test="livingStatus != null">living_status = #{livingStatus},</if>
+            <if test="livingApprovalDate != null">living_approval_date = #{livingApprovalDate},</if>
+            <if test="livingEndDate != null">living_end_date = #{livingEndDate},</if>
+            <if test="nursingAmount != null">nursing_amount = #{nursingAmount},</if>
+            <if test="nursingStatus != null">nursing_status = #{nursingStatus},</if>
+            <if test="nursingApprovalDate != null">nursing_approval_date = #{nursingApprovalDate},</if>
+            <if test="nursingEndDate != null">nursing_end_date = #{nursingEndDate},</if>
+            <if test="bankAccount != null">bank_account = #{bankAccount},</if>
+            <if test="bankName != null">bank_name = #{bankName},</if>
+            <if test="paymentCycle != null">payment_cycle = #{paymentCycle},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <delete id="deleteByIdCard">
+        DELETE FROM subsidy_info WHERE id_card = #{idCard}
+    </delete>
+
+</mapper>

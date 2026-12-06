@@ -1,0 +1,1 @@
+import{a as i,o as s,q as r}from"./index-DGyThMzU.js";function a(o=768){const n=r(!1),e=()=>{n.value=window.innerWidth<=o};return i(()=>{e(),window.addEventListener("resize",e)}),s(()=>window.removeEventListener("resize",e)),n}export{a as u};

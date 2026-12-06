@@ -1,0 +1,46 @@
+<!-- 文件: src/main/resources/static/partials/sidebar.html
+     全站左侧导航栏片段。通过 common.js 中的 loadSidebar() 使用 fetch 加载后注入到各页面的 #sidebar 容器。
+     每个 .nav-link 上带 data-key 属性供匹配当前页面（active 高亮）。
+     直接访问本文件不会应用样式（依赖宿主页的 common.css），仅供调试结构用。 -->
+<div class="sidebar-header">
+    <h2>🏠 住户系统</h2>
+    <p>居民信息管理平台</p>
+</div>
+<div class="nav-menu">
+    <div class="nav-item">
+        <a class="nav-link" href="/" data-key="index">
+            <span class="nav-icon">👥</span><span>住户基本信息</span>
+            <span class="nav-badge" id="householdCount">0</span>
+        </a>
+    </div>
+    <div class="nav-item">
+        <a class="nav-link" href="/medical.html" data-key="medical">
+            <span class="nav-icon">🏥</span><span>医保信息</span>
+        </a>
+    </div>
+    <div class="nav-item">
+        <a class="nav-link" href="/pension.html" data-key="pension">
+            <span class="nav-icon">👴</span><span>养老保险</span>
+        </a>
+    </div>
+    <div class="nav-item">
+        <a class="nav-link" href="/financial.html" data-key="financial">
+            <span class="nav-icon">💰</span><span>存折/银行卡</span>
+        </a>
+    </div>
+    <div class="nav-item">
+        <a class="nav-link" href="/dibao.html" data-key="dibao">
+            <span class="nav-icon">🔴</span><span>低保信息</span>
+        </a>
+    </div>
+    <div class="nav-item">
+        <a class="nav-link" href="/tekun.html" data-key="tekun">
+            <span class="nav-icon">🟠</span><span>特困信息</span>
+        </a>
+    </div>
+    <div class="nav-item">
+        <a class="nav-link" href="/gaoling.html" data-key="gaoling">
+            <span class="nav-icon">🟣</span><span>高龄补贴</span>
+        </a>
+    </div>
+</div>

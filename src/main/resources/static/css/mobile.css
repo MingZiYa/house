@@ -1,0 +1,206 @@
+/* 文件: src/main/resources/static/css/mobile.css
+   手机端（≤767px）统一适配层。
+   ★ 引入顺序要求：必须放在 common.css / 模块css / shell.css 之后，否则会被同名规则覆盖。
+   ★ 依赖 common.js 的 decorateTableLabels()：自动给 td 打 data-label 并给列表容器加 .is-card（第 13 节卡片流）
+   断点约定：≤1199 平板沿用 common.css；≤767 手机走本文件；(hover:none) 为触屏专属修正。 */
+
+/* ==================== 0. 全局基础（不受断点限制） ==================== */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { -webkit-tap-highlight-color: rgba(0, 0, 0, .06); }
+a, button, input, select, textarea, label, .btn, .tag, .checkbox-item { touch-action: manipulation; }
+
+@media (max-width: 767px) {
+
+    /* ---------- 1. 视口高度：100vh 在手机上会被地址栏顶掉，用 dvh 兜底 ---------- */
+    body { min-height: 100vh; min-height: 100dvh; }
+    .sidebar { height: 100vh; height: 100dvh; }
+    body.shell-page .main-content { height: 100vh; height: 100dvh; }
+
+    /* ---------- 2. 表单控件：必须 ≥16px，否则 iOS 聚焦自动放大整页且回不去 ---------- */
+    input, select, textarea, .form-input, input.amt-input { font-size: 16px; }
+    .form-input, input[type="text"], input[type="number"], input[type="date"],
+    input[type="month"], input[type="tel"], select, textarea {
+        min-height: 46px; padding: 12px 14px;
+    }
+    textarea { min-height: 72px; }
+    .form-group { margin-bottom: 16px; }
+    .form-label { font-size: 13px; margin-bottom: 6px; }
+    .hint, .ha-query-tip { font-size: 12px; line-height: 1.6; }
+
+    /* ---------- 3. 触控目标：按钮/关闭键至少 44px，避免点不准 ---------- */
+    .btn { min-height: 44px; padding: 11px 14px; font-size: 13px; }
+    .btn-sm { min-height: 36px; padding: 7px 10px; font-size: 12px; }
+    .modal-close {
+        width: 44px; height: 44px; font-size: 26px;
+        display: inline-flex; align-items: center; justify-content: center;
+    }
+    .tag { font-size: 11px; padding: 3px 8px; margin: 1px 2px; }
+    .tag-clickable { padding: 6px 12px; }
+    .checkbox-item { padding: 10px 12px; min-height: 46px; }
+    .checkbox-item input[type="checkbox"] { width: 20px; height: 20px; }
+    .checkbox-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 8px; }
+
+    /* ---------- 4. 侧边栏两种形态 ----------
+       body.shell-page（首页，带 tab 窗口 + 汉堡按钮）→ 抽屉 + 遮罩
+       模块页直访（没有汉堡按钮）→ 折叠成顶部横滑导航条，否则抽屉打不开 */
+    body:not(.shell-page) .sidebar,
+    body:not(.shell-page) #sidebar {
+        position: static !important; left: auto !important; top: auto !important;
+        width: 100% !important; height: auto !important;
+        box-shadow: none; transition: none;
+        padding-top: env(safe-area-inset-top);
+    }
+    body:not(.shell-page) .main-content { margin-left: 0 !important; }
+    body:not(.shell-page) .sidebar-header { padding: 12px 16px; border-bottom: none; text-align: left; }
+    body:not(.shell-page) .sidebar-header h2 { font-size: 16px; margin-bottom: 0; }
+    body:not(.shell-page) .sidebar-header p { display: none; }
+    body:not(.shell-page) .nav-menu {
+        display: flex; gap: 8px; padding: 0 12px 12px;
+        overflow-x: auto; -webkit-overflow-scrolling: touch;
+    }
+    body:not(.shell-page) .nav-item { margin: 0; flex: 0 0 auto; }
+    body:not(.shell-page) .nav-link { padding: 9px 14px; font-size: 13px; white-space: nowrap; }
+    body:not(.shell-page) .nav-icon { margin-right: 6px; font-size: 16px; }
+    body.shell-page .sidebar {
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
+    }
+    body.shell-page .nav-menu { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+    /* ---------- 5. 页头 ---------- */
+    .header { padding: 12px 14px; }
+    .header h1 { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .header > div { width: auto !important; gap: 8px !important; }
+    .header .btn { flex: 0 0 auto; }
+    .header-info { display: none; }
+
+    /* ---------- 6. 统计卡 4→2 列 ---------- */
+    .content { padding: 12px; }
+    .card { padding: 12px; margin-bottom: 12px; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 10px; }
+    .stat-card { padding: 12px; }
+    .stat-value { font-size: 19px; }
+    .stat-label { font-size: 11px; }
+
+    /* ---------- 7. 查询区 / 工具条 ---------- */
+    .search-row { grid-template-columns: 1fr !important; gap: 10px; }
+    .toolbar { gap: 8px; }
+    .toolbar .btn { flex: 1 1 calc(50% - 4px); min-width: 0; justify-content: center; }
+    .toolbar select, .toolbar .form-input { flex: 1 1 100%; width: 100%; min-height: 44px; padding: 10px 12px; }
+    .mode-switch, .query-mode { flex-direction: column; }
+    .mode-btn { width: 100%; justify-content: center; }
+    .chk-inline { display: flex !important; white-space: normal !important; }
+    .mode-description { font-size: 12px; padding: 8px 10px; }
+
+    /* ---------- 8. 表格（非卡片模式兜底）：横滑 + 首列吸附 ---------- */
+    .table-wrap { -webkit-overflow-scrolling: touch; }
+    .table-wrap table { min-width: 680px; font-size: 12px; }
+    .table-wrap th, .table-wrap td { padding: 10px 8px; }
+    .table-wrap thead th:first-child, .table-wrap tbody td:first-child { position: sticky; left: 0; }
+    .table-wrap tbody td:first-child {
+        background: #fff; z-index: 1;
+        box-shadow: 3px 0 4px -3px rgba(0, 0, 0, .25);
+    }
+    .table-wrap thead th:first-child { z-index: 3; background: var(--primary-dark); }
+    .hh-members, .section { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .hh-members table { min-width: 520px; }
+
+    /* ---------- 9. 弹窗：底部抽屉 + body 内滚 + 页脚常驻 ---------- */
+    .modal.show { align-items: flex-end; }
+    .modal-content {
+        width: 100% !important; max-width: 100% !important; margin: 0 !important;
+        border-radius: 16px 16px 0 0; overflow: hidden;
+        display: flex; flex-direction: column;
+        max-height: 94vh; max-height: 94dvh;
+    }
+    .modal-header { flex: 0 0 auto; padding: 14px 16px; }
+    .modal-title { font-size: 17px; }
+    .modal-body {
+        flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+        padding: 14px 16px;
+    }
+    .modal-footer {
+        flex: 0 0 auto; position: sticky; bottom: 0; background: #fff;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    }
+    .modal-footer .btn { flex: 1; justify-content: center; }
+
+    /* ---------- 10. 分页条 ---------- */
+    .pagination-bar { gap: 6px; padding: 10px; }
+    .pagination-bar .btn-sm { flex: 1 1 calc(50% - 3px); }
+    .pagination-bar input[type="number"], .pagination-bar select { font-size: 16px; }
+    .pagination-info { font-size: 12px; }
+
+    /* ---------- 11. 业务页专有类 ---------- */
+    .hh-grid { grid-template-columns: repeat(2, 1fr) !important; }
+    .hh-head { padding: 12px 14px; }
+    .hh-body { padding: 12px 14px; }
+    .hh-name { font-size: 16px; }
+    .profile { grid-template-columns: repeat(2, 1fr) !important; padding: 12px; }
+    .p-v { font-size: 15px; }
+    .p-v.money { font-size: 16px; }
+    .ch-list { max-height: 46vh; }
+    .info-header { padding: 12px 14px; }
+    .info-header p { font-size: 13px; }
+    input.amt-input { min-height: 42px; padding: 10px; }
+    .section-title { font-size: 14px; }
+
+    /* ---------- 12. 空态 ---------- */
+    .empty-state { padding: 36px 12px; }
+    .empty-state .icon { font-size: 40px; }
+    .empty-state .text { font-size: 13px; }
+
+    /* ==========================================================
+       13. 列表卡片流：手机上把 tr 变卡片，彻底告别横向滚动
+           由 common.js 的 decorateTableLabels() 自动：
+             · 给每个 .table-wrap 加 .is-card（弹窗内、或标了 data-cardify="off" 的除外）
+             · 用 thead 文案给每个 td 填 data-label
+       ========================================================== */
+    .table-wrap.is-card { overflow-x: visible; box-shadow: none; background: transparent; }
+    .table-wrap.is-card table { min-width: 0; font-size: 14px; }
+    .table-wrap.is-card thead { display: none; }
+    .table-wrap.is-card tbody tr {
+        display: block; margin: 0 0 10px; padding: 4px 14px;
+        background: #fff; border: 1px solid #eef2f7; border-radius: 12px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, .05);
+    }
+    .table-wrap.is-card tbody td {
+        display: flex; align-items: flex-start; gap: 12px;
+        justify-content: space-between; text-align: right;
+        padding: 9px 0; border-bottom: 1px dashed #f1f5f9;
+        white-space: normal; word-break: break-all;
+        position: static !important; box-shadow: none !important; background: transparent;
+    }
+    .table-wrap.is-card tbody td::before {
+        content: attr(data-label);
+        flex: 0 0 auto; max-width: 40%;
+        font-size: 12px; font-weight: 600; color: #94a3b8; text-align: left;
+    }
+    .table-wrap.is-card tbody td > * { max-width: 60%; }
+    .table-wrap.is-card tbody td:last-child { border-bottom: none; }
+    /* 操作列：整行居中，不留左侧字段名 */
+    .table-wrap.is-card tbody td:last-child { justify-content: center; flex-wrap: wrap; gap: 8px; }
+    .table-wrap.is-card tbody td:last-child::before { content: none; }
+    .table-wrap.is-card tbody td:last-child .btn { flex: 1 1 auto; }
+    /* 空态行（td colspan="9"）不带字段名，整块居中 */
+    .table-wrap.is-card tbody td[colspan] {
+        display: block; text-align: center; padding: 12px 0; justify-content: center;
+    }
+    .table-wrap.is-card tbody td[colspan]::before { content: none; }
+    /* 卡片里标签换行别撑破卡片 */
+    .table-wrap.is-card tbody td code { font-size: 13px; word-break: break-all; }
+
+    /* ---------- 14. 卡片模式隐藏次要列（可选开关） ----------
+       在 table 上写 data-card-hide="组别,参保类型" 即可，由 JS 给对应 td 打 data-hide */
+    .table-wrap.is-card tbody td[data-hide] { display: none; }
+}
+
+/* ==================== 15. 触屏：去掉 hover 抖动（手机上点住会"跳"一下） ==================== */
+@media (hover: none) {
+    .btn:hover { transform: none; box-shadow: 0 2px 4px rgba(0, 0, 0, .1); }
+    .tag-clickable:hover { transform: none; box-shadow: none; }
+    .nav-link:hover { transform: none; }
+    .hh-card:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
+    .checkbox-item:hover { border-color: #e2e8f0; background: transparent; }
+    .ch-item:hover { border-color: #e2e8f0; }
+}

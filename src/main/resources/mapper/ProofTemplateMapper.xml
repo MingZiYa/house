@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.ProofTemplateMapper">
+
+    <resultMap id="rt" type="com.hp.house.entity.ProofTemplate">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="proofType" column="proof_type"/>
+        <result property="typeLabel" column="type_label"/>
+        <result property="body" column="body"/>
+        <result property="unit" column="unit"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <select id="findAll" resultMap="rt">
+        SELECT * FROM proof_template ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="findByProofType" resultMap="rt">
+        SELECT * FROM proof_template WHERE proof_type = #{proofType} ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="findById" resultMap="rt">
+        SELECT * FROM proof_template WHERE id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.hp.house.entity.ProofTemplate"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO proof_template (name, proof_type, type_label, body, unit, sort_order)
+        VALUES (#{name}, #{proofType}, #{typeLabel}, #{body}, #{unit}, #{sortOrder})
+    </insert>
+
+    <update id="update" parameterType="com.hp.house.entity.ProofTemplate">
+        UPDATE proof_template
+        SET name = #{name}, proof_type = #{proofType}, type_label = #{typeLabel}, body = #{body}, unit = #{unit}, sort_order = #{sortOrder}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM proof_template WHERE id = #{id}
+    </delete>
+
+</mapper>

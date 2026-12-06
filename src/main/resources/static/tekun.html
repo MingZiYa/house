@@ -1,0 +1,188 @@
+<!-- 文件: src/main/resources/static/tekun.html -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>🧾 特困供养管理</title>
+    <link rel="stylesheet" href="/css/common.css?v=2">
+    <link rel="stylesheet" href="/css/tekun.css?v=2">
+    <link rel="stylesheet" href="/css/mobile.css?v=1">
+</head>
+<body>
+
+<div id="sidebar"></div>
+
+<div class="main-content">
+    <div class="container">
+        <div class="header">
+            <h1>🟠 特困信息管理</h1>
+            <div style="display:flex;gap:10px;">
+                <a href="/" class="btn btn-back">🏠 返回首页</a>
+                <button class="btn" style="background:rgba(255,255,255,0.2);color:white;" onclick="openAddModal()">➕ 新增特困</button>
+            </div>
+        </div>
+        <div class="content">
+            <div class="stats-grid">
+                <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);"><div class="stat-value" id="totalCount">0</div><div class="stat-label">特困总人数</div></div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);"><div class="stat-value" id="totalMonthly">¥0</div><div class="stat-label">月供养金总额</div></div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);"><div class="stat-value" id="totalCare">¥0</div><div class="stat-label">月护理补贴总额</div></div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);"><div class="stat-value" id="totalAnnual">¥0</div><div class="stat-label">年供养总额</div></div>
+            </div>
+            <div class="card">
+                <div class="card-title">🔍 查询特困信息</div>
+                <div class="search-row">
+                    <input type="text" id="keyword" placeholder="🔍 搜索姓名或身份证号">
+                    <select id="searchType">
+                        <option value="">📋 全部类别</option>
+                        <option value="特困集中供养">特困集中供养</option>
+                        <option value="特困分散供养">特困分散供养</option>
+                    </select>
+                    <select id="searchCareLevel">
+                        <option value="">🏥 全部护理等级</option>
+                        <option value="全护理">全护理</option>
+                        <option value="半护理">半护理</option>
+                        <option value="全自理">全自理</option>
+                    </select>
+                    <select id="searchStatus">
+                        <option value="">✅ 全部状态</option>
+                        <option value="正常">正常</option>
+                        <option value="停保">停保</option>
+                        <option value="审核中">审核中</option>
+                    </select>
+                </div>
+                <div class="toolbar">
+                    <button class="btn btn-primary" onclick="searchData()">🔍 搜索</button>
+                    <button class="btn btn-secondary" onclick="resetSearch()">🔄 重置</button>
+                    <button class="btn btn-ghost" id="btnSyncRoles"
+                            onclick="syncRoleTags('/api/tekun/recalc-roles','特困', loadData)">🔄 手动同步标签</button>
+                    <button class="btn btn-secondary" onclick="exportTekun()">📤 导出Excel</button>
+                    <label class="btn btn-secondary" style="cursor:pointer;">📥 导入Excel
+                        <input type="file" id="importFile" accept=".xlsx,.xls" style="display:none;" onchange="importTekun()">
+                    </label>
+                    <button class="btn btn-secondary" onclick="downloadTemplate()">📄 下载模板</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>姓名</th><th>身份证号</th><th>组别</th><th>联系电话</th>
+                            <th>特困类别</th><th>护理等级</th><th>审批年月</th><th>月供养金</th>
+                            <th>月护理补贴</th><th>年供养总额</th><th>监护人</th><th>状态</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tekunTable">
+                        <tr><td colspan="14"><div class="empty-state"><div class="icon">📭</div><div class="text">暂无数据</div></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="paginationCard" class="pagination-bar">
+                <button class="btn btn-secondary btn-sm" onclick="changePage(1)">首页</button>
+                <button class="btn btn-secondary btn-sm" onclick="changePage(currentPage - 1)">上一页</button>
+                <span>第 <input type="number" id="pageInput" min="1" value="1" onchange="jumpToPage()"> 页</span>
+                <button class="btn btn-secondary btn-sm" onclick="changePage(currentPage + 1)">下一页</button>
+                <button class="btn btn-secondary btn-sm" onclick="changePage(totalPages)">末页</button>
+                <span>每页 <select id="pageSizeSelect" onchange="changePageSize()"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select> 条</span>
+                <div class="pagination-info"><span id="totalInfo">共 0 条记录</span><span id="pageInfo">第 1 页 / 共 1 页</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑模态框 -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">✏️ 编辑特困信息</h3>
+            <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editOrigIdCard">
+            <div class="form-group">
+                <label class="form-label">身份证号 *</label>
+                <input type="text" id="editIdCard" class="form-input" placeholder="请输入身份证号">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">特困类别</label>
+                    <select id="editTekunType" class="form-input">
+                        <option value="">请选择</option>
+                        <option value="特困集中供养">特困集中供养</option>
+                        <option value="特困分散供养">特困分散供养</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">护理等级</label>
+                    <select id="editCareLevel" class="form-input">
+                        <option value="">请选择</option>
+                        <option value="全护理">全护理</option>
+                        <option value="半护理">半护理</option>
+                        <option value="全自理">全自理</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">状态</label>
+                    <select id="editTekunStatus" class="form-input">
+                        <option value="正常">正常</option>
+                        <option value="停保">停保</option>
+                        <option value="审核中">审核中</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">审批日期（年月）</label>
+                    <input type="month" id="editApprovalDate" class="form-input">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">停保日期</label><input type="date" id="editEndDate" class="form-input"></div>
+                <div class="form-group">
+                    <label class="form-label">发放方式</label>
+                    <select id="editPaymentMethod" class="form-input">
+                        <option value="银行代发">银行代发</option>
+                        <option value="现金">现金</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">月供养金（元）</label><input type="number" id="editMonthlyAmount" class="form-input" step="0.01" placeholder="0.00"></div>
+                <div class="form-group">
+                    <label class="form-label">年供养总额（元）</label>
+                    <input type="text" id="editAnnualTotal" class="form-input" readonly placeholder="自动计算">
+                    <div class="hint">= 月供养金 × 12，自动计算不可编辑</div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">月护理补贴（元）</label><input type="number" id="editCareAmount" class="form-input" step="0.01" placeholder="0.00"></div>
+                <div class="form-group"><label class="form-label">开户银行</label><input type="text" id="editBankName" class="form-input" placeholder="请输入开户银行"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">银行账号</label><input type="text" id="editBankAccount" class="form-input" placeholder="请输入银行账号"></div>
+                <div class="form-group">
+                    <label class="form-label">联系电话（居民信息）</label>
+                    <input type="text" id="editContactPhone" class="form-input" readonly placeholder="来自住户信息表">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">监护人姓名</label><input type="text" id="editGuardianName" class="form-input" placeholder="请输入监护人姓名"></div>
+                <div class="form-group"><label class="form-label">监护人电话</label><input type="text" id="editGuardianPhone" class="form-input" placeholder="请输入电话"></div>
+            </div>
+            <div class="form-group"><label class="form-label">与监护人关系</label><input type="text" id="editGuardianRelation" class="form-input" placeholder="如：子女"></div>
+            <div class="form-group"><label class="form-label">家庭住址</label><input type="text" id="editAddress" class="form-input" placeholder="请输入家庭住址"></div>
+            <div class="form-group"><label class="form-label">备注</label><textarea id="editRemark" class="form-input" rows="2" placeholder="请输入备注"></textarea></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveData()">💾 保存</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/common.js?v=5"></script>
+<script src="/js/role-tag.js?v=4"></script>
+<script src="/js/tekun.js?v=3"></script>
+</body>
+</html>

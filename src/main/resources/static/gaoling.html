@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="stylesheet" href="/css/common.css?v=2">
+    <link rel="stylesheet" href="/css/gaoling.css?v=2">
+    <link rel="stylesheet" href="/css/mobile.css?v=1">
+</head>
+<body>
+
+<div id="sidebar"></div>
+
+<div class="main-content">
+    <div class="container">
+        <div class="header">
+            <h1>🟣 高龄补贴信息管理</h1>
+            <div style="display:flex;gap:10px;">
+                <a href="/" class="btn btn-back">🏠 返回首页</a>
+                <button class="btn" style="background:rgba(255,255,255,0.2);color:white;" onclick="openAddModal()">➕ 新增补贴</button>
+            </div>
+        </div>
+        <div class="content">
+            <div class="stats-grid">
+                <div class="stat-card" style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);"><div class="stat-value" id="totalCount">0</div><div class="stat-label">补贴总人数</div></div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);"><div class="stat-value" id="totalMonthly">¥0</div><div class="stat-label">月补贴总额</div></div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);"><div class="stat-value" id="totalHundred">0</div><div class="stat-label">百岁以上老人</div></div>
+            </div>
+            <div class="card">
+                <div class="card-title">🔍 查询高龄补贴信息</div>
+                <div class="search-row">
+                    <input type="text" id="keyword" placeholder="🔍 搜索姓名或身份证号">
+                    <select id="searchCategory">
+                        <option value="">📊 全部年龄段</option>
+                        <option value="80-89岁">80-89岁</option>
+                        <option value="90-99岁">90-99岁</option>
+                        <option value="100岁以上">100岁以上</option>
+                    </select>
+                    <select id="searchStatus">
+                        <option value="">✅ 全部状态</option>
+                        <option value="正常">正常</option>
+                        <option value="停发">停发</option>
+                        <option value="审核中">审核中</option>
+                    </select>
+                </div>
+                <div style="display:flex;gap:12px;">
+                    <button class="btn btn-primary" onclick="searchData()">🔍 搜索</button>
+                    <button class="btn btn-secondary" onclick="resetSearch()">🔄 重置</button>
+                    <button class="btn btn-ghost" id="btnSyncRoles"
+                            onclick="syncRoleTags('/api/gaoling/recalc-roles','高龄补贴', loadData)">🔄 手动同步标签</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>姓名</th><th>身份证号</th><th>组别</th>
+                            <th>年龄段</th><th>年龄</th><th>月补贴</th>
+                            <th>联系电话</th><th>健康状况</th><th>状态</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dataTable">
+                        <tr><td colspan="11"><div class="empty-state"><div class="icon">📭</div><div class="text">暂无数据</div></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="paginationCard" class="pagination-bar">
+                <button class="btn btn-secondary btn-sm" onclick="changePage(1)">首页</button>
+                <button class="btn btn-secondary btn-sm" onclick="changePage(currentPage - 1)">上一页</button>
+                <span>第 <input type="number" id="pageInput" min="1" value="1" onchange="jumpToPage()"> 页</span>
+                <button class="btn btn-secondary btn-sm" onclick="changePage(currentPage + 1)">下一页</button>
+                <button class="btn btn-secondary btn-sm" onclick="changePage(totalPages)">末页</button>
+                <span>每页 <select id="pageSizeSelect" onchange="changePageSize()"><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select> 条</span>
+                <div class="pagination-info"><span id="totalInfo">共 0 条记录</span><span id="pageInfo">第 1 页 / 共 1 页</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑模态框 -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">✏️ 编辑高龄补贴信息</h3>
+            <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editOrigIdCard">
+            <div class="form-group"><label class="form-label">身份证号 *</label><input type="text" id="editIdCard" class="form-input" placeholder="请输入身份证号，自动识别出生日期/年龄/年龄段"></div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">出生日期（自动）</label><input type="date" id="editBirthDate" class="form-input" readonly></div>
+                <div class="form-group"><label class="form-label">年龄（自动）</label><input type="text" id="editAge" class="form-input" readonly></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">年龄段（自动）</label><input type="text" id="editAgeCategory" class="form-input" readonly></div>
+                <div class="form-group">
+                    <label class="form-label">发放周期</label>
+                    <select id="editPaymentCycle" class="form-input"><option value="月发">月发</option><option value="季发">季发</option><option value="年发">年发</option></select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">审批日期</label><input type="date" id="editApprovalDate" class="form-input"></div>
+                <div class="form-group"><label class="form-label">停发日期</label><input type="date" id="editEndDate" class="form-input"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">状态</label>
+                    <select id="editGaolingStatus" class="form-input"><option value="正常">正常</option><option value="停发">停发</option><option value="审核中">审核中</option></select>
+                </div>
+                <div class="form-group"><label class="form-label">月补贴金额（元）</label><input type="number" id="editMonthlyAmount" class="form-input" step="0.01" placeholder="0.00"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">银行账号</label><input type="text" id="editBankAccount" class="form-input" placeholder="请输入银行账号"></div>
+                <div class="form-group"><label class="form-label">开户银行</label><input type="text" id="editBankName" class="form-input" placeholder="请输入开户银行"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">健康状况</label>
+                    <select id="editHealthStatus" class="form-input"><option value="">请选择</option><option value="良好">良好</option><option value="一般">一般</option><option value="较差">较差</option></select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">居住状态</label>
+                    <select id="editLivingStatus" class="form-input"><option value="">请选择</option><option value="独居">独居</option><option value="与子女同住">与子女同住</option><option value="养老院">养老院</option></select>
+                </div>
+            </div>
+            <div class="form-group"><label class="form-label">家庭住址</label><input type="text" id="editAddress" class="form-input" placeholder="请输入家庭住址"></div>
+            <div class="form-group"><label class="form-label">备注</label><textarea id="editRemark" class="form-input" rows="2" placeholder="请输入备注"></textarea></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveData()">💾 保存</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/common.js?v=5"></script>
+<script src="/js/role-tag.js?v=4"></script>
+<script src="/js/gaoling.js?v=3"></script>
+</body>
+</html>

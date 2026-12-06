@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.hp.house.mapper.DataCheckMapper">
+
+    <!-- 明细只回填体检要展示的列，group_name 显式映射到实体的 group -->
+    <resultMap id="CheckResultMap" type="com.hp.house.entity.Household">
+        <id column="id" property="id"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="name" property="name"/>
+        <result column="relation" property="relation"/>
+        <result column="gender" property="gender"/>
+        <result column="age" property="age"/>
+        <result column="group_name" property="group"/>
+        <result column="phone" property="phone"/>
+        <result column="id_card" property="idCard"/>
+        <result column="status" property="status"/>
+    </resultMap>
+
+    <sql id="DeadCond">
+        (h.status LIKE '%死亡%' OR h.status LIKE '%去世%' OR h.status LIKE '%身故%')
+    </sql>
+
+    <select id="summary" resultType="java.util.LinkedHashMap">
+        SELECT
+            (SELECT COUNT(*) FROM household
+              WHERE status = '正常' AND (phone IS NULL OR TRIM(phone) = '')) AS noPhone,
+            (SELECT COUNT(*) FROM household
+              WHERE status = '正常' AND (household_no IS NULL OR TRIM(household_no) = '')) AS noHouseholdNo,
+            (SELECT COUNT(*) FROM household
+              WHERE id_card IS NULL OR TRIM(id_card) = ''
+                 OR (id_card NOT REGEXP '^[0-9]{17}[0-9Xx]$' AND id_card NOT REGEXP '^[0-9]{15}$')) AS badIdCard,
+            (SELECT COUNT(*) FROM (
+                SELECT id_card FROM household
+                 WHERE id_card IS NOT NULL AND TRIM(id_card) != ''
+                 GROUP BY id_card HAVING COUNT(*) > 1) d) AS dupIdCard,
+            (SELECT COUNT(*) FROM household
+              WHERE id_card REGEXP '^[0-9]{17}[0-9Xx]$' AND gender IN ('男', '女')
+                AND ((gender = '男' AND MOD(CAST(SUBSTRING(id_card, 17, 1) AS UNSIGNED), 2) = 0)
+                  OR (gender = '女' AND MOD(CAST(SUBSTRING(id_card, 17, 1) AS UNSIGNED), 2) = 1))) AS genderMismatch,
+            (SELECT COUNT(*) FROM (
+                SELECT household_no FROM household
+                 WHERE household_no IS NOT NULL AND TRIM(household_no) != '' AND status = '正常'
+                 GROUP BY household_no
+                 HAVING SUM(CASE WHEN relation IN ('户主', '本人', '家长') THEN 1 ELSE 0 END) = 0) h) AS noHead,
+            (SELECT COUNT(*) FROM household h WHERE <include refid="DeadCond"/>
+              AND EXISTS (SELECT 1 FROM dibao_info d WHERE d.id_card = h.id_card
+                          AND COALESCE(d.dibao_status,'正常') NOT IN ('停保','暂停'))) AS deadDibao,
+            (SELECT COUNT(*) FROM household h WHERE <include refid="DeadCond"/>
+              AND EXISTS (SELECT 1 FROM tekun_info t WHERE t.id_card = h.id_card
+                          AND (t.tekun_status IS NULL OR TRIM(t.tekun_status) = ''
+                               OR (t.tekun_status NOT LIKE '%停%' AND t.tekun_status NOT LIKE '%注销%' AND t.tekun_status NOT LIKE '%终止%')))) AS deadTekun,
+            (SELECT COUNT(*) FROM household h WHERE <include refid="DeadCond"/>
+              AND EXISTS (SELECT 1 FROM gaoling_info g WHERE g.id_card = h.id_card
+                          AND (g.gaoling_status IS NULL OR TRIM(g.gaoling_status) = ''
+                               OR (g.gaoling_status NOT LIKE '%停%' AND g.gaoling_status NOT LIKE '%注销%' AND g.gaoling_status NOT LIKE '%终止%')))) AS deadGaoling,
+            (SELECT COUNT(*) FROM household h WHERE <include refid="DeadCond"/>
+              AND EXISTS (SELECT 1 FROM subsidy_info s WHERE s.id_card = h.id_card
+                          AND (s.living_status = '正常' OR s.nursing_status = '正常'))) AS deadSubsidy,
+            (SELECT COUNT(*) FROM household h WHERE <include refid="DeadCond"/>
+              AND EXISTS (SELECT 1 FROM pension_insurance p WHERE p.id_card = h.id_card
+                          AND p.insurance_status IN ('待遇人员','职工待遇'))) AS deadPension,
+            (SELECT COUNT(*) FROM household h WHERE <include refid="DeadCond"/>
+              AND EXISTS (SELECT 1 FROM medical_insurance m WHERE m.id_card = h.id_card
+                          AND m.insurance_status = '正常参保')) AS deadMedical,
+            (SELECT COUNT(*) FROM household h WHERE <include refid="DeadCond"/>
+              AND EXISTS (SELECT 1 FROM disability_info di WHERE di.id_card = h.id_card
+                          AND di.certify_status IN ('持证','有效','正常'))) AS deadDisability
+    </select>
+
+    <select id="findDetail" resultMap="CheckResultMap">
+        SELECT id, household_no, name, relation, gender, age, group_name, phone, id_card, status
+        FROM household
+        <where>
+            <choose>
+                <when test="check == 'no_phone'">
+                    status = '正常' AND (phone IS NULL OR TRIM(phone) = '')
+                </when>
+                <when test="check == 'no_household_no'">
+                    status = '正常' AND (household_no IS NULL OR TRIM(household_no) = '')
+                </when>
+                <when test="check == 'bad_idcard'">
+                    id_card IS NULL OR TRIM(id_card) = ''
+                    OR (id_card NOT REGEXP '^[0-9]{17}[0-9Xx]$' AND id_card NOT REGEXP '^[0-9]{15}$')
+                </when>
+                <when test="check == 'dup_idcard'">
+                    id_card IN (SELECT id_card FROM household
+                                 WHERE id_card IS NOT NULL AND TRIM(id_card) != ''
+                                 GROUP BY id_card HAVING COUNT(*) > 1)
+                </when>
+                <when test="check == 'gender_mismatch'">
+                    id_card REGEXP '^[0-9]{17}[0-9Xx]$' AND gender IN ('男', '女')
+                    AND ((gender = '男' AND MOD(CAST(SUBSTRING(id_card, 17, 1) AS UNSIGNED), 2) = 0)
+                      OR (gender = '女' AND MOD(CAST(SUBSTRING(id_card, 17, 1) AS UNSIGNED), 2) = 1))
+                </when>
+                <when test="check == 'no_head'">
+                    status = '正常' AND household_no IN (
+                        SELECT hn FROM (
+                            SELECT household_no AS hn,
+                                   SUM(CASE WHEN relation IN ('户主', '本人', '家长') THEN 1 ELSE 0 END) AS hc
+                              FROM household
+                             WHERE household_no IS NOT NULL AND TRIM(household_no) != '' AND status = '正常'
+                             GROUP BY household_no) t WHERE t.hc = 0)
+                </when>
+                <otherwise>1 = 0</otherwise>
+            </choose>
+        </where>
+        ORDER BY household_no, name
+        LIMIT 200
+    </select>
+
+    <!-- 跨表体检明细：死者仍在享受待遇 -->
+    <select id="findCrossDetail" resultType="java.util.LinkedHashMap">
+        <choose>
+            <when test="check == 'dead_dibao'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, h.death_date AS deathDate,
+                       d.dibao_status AS treatmentStatus, d.approval_date AS approvalDate,
+                       d.monthly_amount AS amount
+                FROM household h
+                INNER JOIN dibao_info d ON d.id_card = h.id_card
+                WHERE <include refid="DeadCond"/>
+                  AND COALESCE(d.dibao_status,'正常') NOT IN ('停保','暂停')
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <when test="check == 'dead_tekun'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, h.death_date AS deathDate,
+                       t.tekun_status AS treatmentStatus, t.approval_date AS approvalDate,
+                       t.monthly_amount AS amount
+                FROM household h
+                INNER JOIN tekun_info t ON t.id_card = h.id_card
+                WHERE <include refid="DeadCond"/>
+                  AND (t.tekun_status IS NULL OR TRIM(t.tekun_status) = ''
+                       OR (t.tekun_status NOT LIKE '%停%' AND t.tekun_status NOT LIKE '%注销%' AND t.tekun_status NOT LIKE '%终止%'))
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <when test="check == 'dead_gaoling'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, h.death_date AS deathDate,
+                       g.gaoling_status AS treatmentStatus, g.approval_date AS approvalDate,
+                       g.monthly_amount AS amount
+                FROM household h
+                INNER JOIN gaoling_info g ON g.id_card = h.id_card
+                WHERE <include refid="DeadCond"/>
+                  AND (g.gaoling_status IS NULL OR TRIM(g.gaoling_status) = ''
+                       OR (g.gaoling_status NOT LIKE '%停%' AND g.gaoling_status NOT LIKE '%注销%' AND g.gaoling_status NOT LIKE '%终止%'))
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <when test="check == 'dead_subsidy'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, h.death_date AS deathDate,
+                       CONCAT_WS('/',
+                           CASE WHEN s.living_status = '正常' THEN '生活补贴' END,
+                           CASE WHEN s.nursing_status = '正常' THEN '护理补贴' END
+                       ) AS treatmentStatus,
+                       s.living_approval_date AS approvalDate,
+                       (IFNULL(s.living_amount,0) + IFNULL(s.nursing_amount,0)) AS amount
+                FROM household h
+                INNER JOIN subsidy_info s ON s.id_card = h.id_card
+                WHERE <include refid="DeadCond"/>
+                  AND (s.living_status = '正常' OR s.nursing_status = '正常')
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <when test="check == 'dead_pension'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, h.death_date AS deathDate,
+                       p.insurance_status AS treatmentStatus, p.start_date AS approvalDate,
+                       p.monthly_amount AS amount
+                FROM household h
+                INNER JOIN pension_insurance p ON p.id_card = h.id_card
+                WHERE <include refid="DeadCond"/>
+                  AND p.insurance_status IN ('待遇人员','职工待遇')
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <when test="check == 'dead_medical'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, h.death_date AS deathDate,
+                       m.insurance_status AS treatmentStatus, m.insurance_date AS approvalDate,
+                       NULL AS amount
+                FROM household h
+                INNER JOIN medical_insurance m ON m.id_card = h.id_card
+                WHERE <include refid="DeadCond"/>
+                  AND m.insurance_status = '正常参保'
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <when test="check == 'dead_disability'">
+                SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
+                       h.group_name AS groupName, h.death_date AS deathDate,
+                       di.certify_status AS treatmentStatus, di.certificate_date AS approvalDate,
+                       NULL AS amount
+                FROM household h
+                INNER JOIN disability_info di ON di.id_card = h.id_card
+                WHERE <include refid="DeadCond"/>
+                  AND di.certify_status IN ('持证','有效','正常')
+                ORDER BY h.group_name, h.name
+                LIMIT 200
+            </when>
+            <otherwise>
+                SELECT 1 WHERE 1 = 0
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>

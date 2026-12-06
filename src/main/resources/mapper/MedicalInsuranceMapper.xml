@@ -1,0 +1,393 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.MedicalInsuranceMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.MedicalInsurance">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="insurance_year" property="insuranceYear"/>
+        <result column="insurance_date" property="insuranceDate"/>
+        <result column="insurance_type" property="insuranceType"/>
+        <result column="insurance_status" property="insuranceStatus"/>
+        <result column="payment_amount" property="paymentAmount"/>
+        <result column="payment_years" property="paymentYears"/>
+        <result column="insurance_address" property="insuranceAddress"/>
+        <result column="insurance_company" property="insuranceCompany"/>
+        <result column="annual_limit" property="annualLimit"/>
+        <result column="subsidy_amount" property="subsidyAmount"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="head_name" property="headName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        m.id, m.id_card, m.insurance_year, m.insurance_date, m.insurance_type,
+        m.insurance_status, m.payment_amount, m.payment_years,
+        m.insurance_address, m.insurance_company, m.annual_limit,
+        m.subsidy_amount, m.remark, m.create_time, m.update_time,
+        h.name as household_name, h.household_no, h.group_name,
+        CASE WHEN h.household_no IS NOT NULL AND h.household_no &lt;&gt; '' THEN
+            (SELECT hh.name FROM household hh
+             WHERE hh.household_no = h.household_no
+               AND TRIM(IFNULL(hh.relation, '')) IN ('户主', '本人', '家长', '主人')
+             LIMIT 1)
+        END as head_name
+    </sql>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM medical_insurance m
+        LEFT JOIN household h ON m.id_card = h.id_card
+        WHERE m.id_card = #{idCard}
+        ORDER BY m.insurance_year DESC
+        LIMIT 1
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM medical_insurance m
+        LEFT JOIN household h ON m.id_card = h.id_card
+        ORDER BY m.create_time DESC
+    </select>
+
+    <sql id="Find_From">
+        FROM medical_insurance m
+        LEFT JOIN household h ON m.id_card = h.id_card
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR m.id_card LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <!-- 参保年度是自由文本（"2026" / "2026年度" 并存），必须用归一化数字年等值比较。
+                 原来写 m.insurance_year = #{year} 精确等值，会把带「年度」后缀的行整体漏掉，
+                 而本片段被 findByConditions(导出)/findPage/countByConditions/summaryByConditions 四处共用，
+                 于是列表、统计卡、导出三者一起偏小，唯独走 LIKE 的 summaryByYear 与趋势曲线偏大 —— 数字对不上就是这么来的。
+                 解析不出 4 位数字的脏值归一化为 0，任何年度都筛不到它，与原 LIKE 行为一致，不会凭空多出行。 -->
+            <if test="year != null and year != ''">
+                AND <include refid="Year_Num_Of"><property name="alias" value="m"/></include> = CAST(#{year} AS UNSIGNED)
+            </if>
+            <if test="type != null and type != ''">AND m.insurance_type = #{type}</if>
+            <if test="status != null and status != ''">AND m.insurance_status = #{status}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+            <if test="latestOnly != null and latestOnly">
+                AND NOT EXISTS (
+                    SELECT 1 FROM medical_insurance m2
+                    WHERE m2.id_card = m.id_card
+                      AND (
+                            <include refid="Year_Num_Of"><property name="alias" value="m2"/></include>
+                            &gt;
+                            <include refid="Year_Num_Of"><property name="alias" value="m"/></include>
+                            OR (
+                                <include refid="Year_Num_Of"><property name="alias" value="m2"/></include>
+                                =
+                                <include refid="Year_Num_Of"><property name="alias" value="m"/></include>
+                                AND m2.id &gt; m.id
+                            )
+                      )
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY m.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY
+        <choose>
+            <when test='"statYear".equals(sortColumn)'>
+                <include refid="Year_Num_Of"><property name="alias" value="m"/></include> ${sortDir}
+            </when>
+            <when test="sortColumn != null and sortColumn != ''">${sortColumn} ${sortDir}</when>
+            <otherwise>
+                <include refid="Year_Num_Of"><property name="alias" value="m"/></include> DESC
+            </otherwise>
+        </choose>
+        , m.insurance_date DESC, m.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               SUM(CASE WHEN m.insurance_status = '正常参保' THEN 1 ELSE 0 END) AS activeCount,
+               IFNULL(SUM(m.payment_amount), 0) AS paymentTotal,
+               IFNULL(SUM(m.subsidy_amount), 0) AS subsidyTotal
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <!-- 某年度参保概览：一年一人一行(uk_card_year)，故人次即人数；population 取在册人口(排除死亡) -->
+    <select id="summaryByYear" resultType="java.util.LinkedHashMap">
+        SELECT
+            COUNT(*)                                                                    AS recordCount,
+            COUNT(DISTINCT m.id_card)                                                   AS personCount,
+            SUM(CASE WHEN m.insurance_status = '正常参保' THEN 1 ELSE 0 END)             AS activeCount,
+            SUM(CASE WHEN m.insurance_status = '暂停参保' THEN 1 ELSE 0 END)             AS pausedCount,
+            SUM(CASE WHEN m.insurance_status = '已注销'   THEN 1 ELSE 0 END)             AS cancelledCount,
+            SUM(CASE WHEN m.insurance_type = '职工医保'   THEN 1 ELSE 0 END)             AS workerCount,
+            SUM(CASE WHEN m.insurance_type = '居民医保'   THEN 1 ELSE 0 END)             AS residentCount,
+            IFNULL(SUM(m.payment_amount), 0)                                            AS paymentTotal,
+            IFNULL(SUM(m.subsidy_amount), 0)                                            AS subsidyTotal,
+            (SELECT COUNT(*) FROM household
+              WHERE COALESCE(status,'正常') NOT LIKE '%死亡%'
+                AND COALESCE(status,'正常') NOT LIKE '%去世%'
+                AND COALESCE(status,'正常') NOT LIKE '%身故%')                           AS population
+        FROM medical_insurance m
+        WHERE m.insurance_year LIKE CONCAT('%', #{year}, '%')
+    </select>
+
+    <!-- 组别参保率排行：当年各组别的 参保人数/在册人口/参保率/人均缴费/补贴占比 -->
+    <select id="summaryByGroup" resultType="java.util.LinkedHashMap">
+        SELECT
+            h.group_name                                                                  AS groupName,
+            COUNT(DISTINCT m.id_card)                                                    AS insuredCount,
+            (SELECT COUNT(*) FROM household h2
+              WHERE h2.group_name = h.group_name
+                AND COALESCE(h2.status,'正常') NOT LIKE '%死亡%'
+                AND COALESCE(h2.status,'正常') NOT LIKE '%去世%'
+                AND COALESCE(h2.status,'正常') NOT LIKE '%身故%')                         AS population,
+            IFNULL(SUM(CASE WHEN m.insurance_status = '正常参保' THEN 1 ELSE 0 END), 0) AS activeCount,
+            IFNULL(SUM(m.payment_amount), 0)                                             AS paymentTotal,
+            IFNULL(SUM(m.subsidy_amount), 0)                                             AS subsidyTotal
+        FROM medical_insurance m
+        JOIN household h ON h.id_card = m.id_card
+        WHERE m.insurance_year LIKE CONCAT('%', #{year}, '%')
+        GROUP BY h.group_name
+        ORDER BY insuredCount DESC
+    </select>
+
+    <!-- 参保单位（insurance_company）维度统计：用于看各单位的参保覆盖情况 -->
+    <select id="summaryByCompany" resultType="java.util.LinkedHashMap">
+        SELECT
+            COALESCE(NULLIF(m.insurance_company, ''), '未填写')                              AS company,
+            COUNT(DISTINCT m.id_card)                                                      AS insuredCount,
+            SUM(CASE WHEN m.insurance_status = '正常参保' THEN 1 ELSE 0 END)               AS activeCount,
+            IFNULL(SUM(m.payment_amount), 0)                                               AS paymentTotal,
+            IFNULL(SUM(m.subsidy_amount), 0)                                               AS subsidyTotal
+        FROM medical_insurance m
+        WHERE m.insurance_year LIKE CONCAT('%', #{year}, '%')
+          AND (m.insurance_type LIKE '%居民%' OR m.insurance_type LIKE '%城乡%' OR m.insurance_type LIKE '%新农合%')
+        GROUP BY COALESCE(NULLIF(m.insurance_company, ''), '未填写')
+        ORDER BY insuredCount DESC
+    </select>
+
+    <!-- 年度×险种交叉：近 N 年职工 vs 居民参保人数 + 缴费合计，前端画双轴图 -->
+    <select id="yearTypeCross" resultType="java.util.LinkedHashMap">
+        SELECT
+            CAST(REGEXP_SUBSTR(m.insurance_year, '\\d{4}') AS UNSIGNED)                 AS statYear,
+            SUM(CASE WHEN m.insurance_type LIKE '%职工%' AND m.insurance_status = '正常参保'
+                     THEN 1 ELSE 0 END)                                                 AS workerActive,
+            SUM(CASE WHEN m.insurance_type LIKE '%居民%' OR m.insurance_type LIKE '%城乡%'
+                     THEN CASE WHEN m.insurance_status = '正常参保' THEN 1 ELSE 0 END ELSE 0 END) AS residentActive,
+            IFNULL(SUM(CASE WHEN m.insurance_status = '正常参保' THEN m.payment_amount ELSE 0 END), 0) AS paymentTotal
+        FROM medical_insurance m
+        WHERE CAST(REGEXP_SUBSTR(m.insurance_year, '\\d{4}') AS UNSIGNED) BETWEEN #{startYear} AND #{endYear}
+        GROUP BY statYear
+        ORDER BY statYear ASC
+    </select>
+
+    <!-- 某年度居民正常参保的名单（用于今年 vs 去年对比） -->
+    <select id="findResidentParticipants" resultType="java.util.LinkedHashMap">
+        SELECT DISTINCT
+            m.id_card                                                                  AS idCard,
+            h.name                                                                     AS name,
+            h.group_name                                                               AS groupName,
+            m.payment_amount                                                           AS paymentAmount
+        FROM medical_insurance m
+        JOIN household h ON h.id_card = m.id_card
+        WHERE m.insurance_year LIKE CONCAT('%', #{year}, '%')
+          AND (m.insurance_type LIKE '%居民%' OR m.insurance_type LIKE '%城乡%' OR m.insurance_type LIKE '%新农合%')
+          AND m.insurance_status = '正常参保'
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO medical_insurance (
+            id_card, insurance_year, insurance_date, insurance_type, insurance_status,
+            payment_amount, payment_years,
+            insurance_address, insurance_company,
+            annual_limit, subsidy_amount, remark
+        ) VALUES (
+            #{idCard}, #{insuranceYear}, #{insuranceDate}, #{insuranceType}, #{insuranceStatus},
+            #{paymentAmount}, #{paymentYears},
+            #{insuranceAddress}, #{insuranceCompany},
+            #{annualLimit}, #{subsidyAmount}, #{remark}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE medical_insurance
+        <set>
+            <if test="insuranceYear != null">insurance_year = #{insuranceYear},</if>
+            <if test="insuranceType != null">insurance_type = #{insuranceType},</if>
+            <if test="insuranceStatus != null">insurance_status = #{insuranceStatus},</if>
+            <if test="paymentAmount != null">payment_amount = #{paymentAmount},</if>
+            <if test="paymentYears != null">payment_years = #{paymentYears},</if>
+            <if test="insuranceAddress != null">insurance_address = #{insuranceAddress},</if>
+            <if test="insuranceCompany != null">insurance_company = #{insuranceCompany},</if>
+            <if test="annualLimit != null">annual_limit = #{annualLimit},</if>
+            <if test="subsidyAmount != null">subsidy_amount = #{subsidyAmount},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <delete id="deleteByIdCard">
+        DELETE FROM medical_insurance WHERE id_card = #{idCard}
+    </delete>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM medical_insurance m
+        LEFT JOIN household h ON m.id_card = h.id_card
+        WHERE m.id = #{id}
+    </select>
+
+    <select id="listByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM medical_insurance m
+        LEFT JOIN household h ON m.id_card = h.id_card
+        WHERE m.id_card = #{idCard}
+        ORDER BY m.insurance_year DESC
+    </select>
+
+    <update id="updateById">
+        UPDATE medical_insurance
+        <set>
+            <if test="insuranceYear != null">insurance_year = #{insuranceYear},</if>
+            <if test="insuranceDate != null">insurance_date = #{insuranceDate},</if>
+            <if test="insuranceType != null">insurance_type = #{insuranceType},</if>
+            <if test="insuranceStatus != null">insurance_status = #{insuranceStatus},</if>
+            <if test="paymentAmount != null">payment_amount = #{paymentAmount},</if>
+            <if test="paymentYears != null">payment_years = #{paymentYears},</if>
+            <if test="insuranceAddress != null">insurance_address = #{insuranceAddress},</if>
+            <if test="insuranceCompany != null">insurance_company = #{insuranceCompany},</if>
+            <if test="annualLimit != null">annual_limit = #{annualLimit},</if>
+            <if test="subsidyAmount != null">subsidy_amount = #{subsidyAmount},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM medical_insurance WHERE id = #{id}
+    </delete>
+
+    <!--
+      年度归一化（传表别名）：insurance_year 是自由文本，"2026" / "2026年度" 都有，
+      解析不出 4 位数字的记为 0（视作最旧），保证「一人必有一行最新」不因 NULL 比较而漏人。
+      ${alias} 是编译期文本替换，只允许写死的字面量，绝不能接用户输入（SQL 注入面）。
+    -->
+    <sql id="Year_Num_Of">
+        IFNULL(CASE WHEN ${alias}.insurance_year REGEXP '[0-9]{4}'
+                    THEN CAST(SUBSTRING_INDEX(${alias}.insurance_year, '年', 1) AS UNSIGNED)
+               END, 0)
+    </sql>
+
+    <!--
+      年份归一化：insurance_year 是自由文本（历史数据可能写 "2026" 也可能写 "2026年度"，
+      Service 里 yearStr.contains(currentYear) 就是在迁就这个），故取「年」之前的数字部分。
+      dim=payDate 时改用 insurance_date 的年份（缴费动作发生的年份）。
+    -->
+    <sql id="Trend_Year_Key">
+        <choose>
+            <when test='"payDate".equals(dim)'>YEAR(m.insurance_date)</when>
+            <otherwise><include refid="Year_Num_Of"><property name="alias" value="m"/></include></otherwise>
+        </choose>
+    </sql>
+
+    <!-- 缴费分布曲线的公共指标列：不含 insurance_date IS NOT NULL 过滤，
+         让「无缴费日期」的记录自成一个 NULL 分组，由 Service 单独报数，
+         否则曲线加总与台账条数对不上，会被误判成统计错。 -->
+    <sql id="Trend_Series_Metrics">
+        COUNT(*)                                                                    AS recordCount,
+        COUNT(DISTINCT m.id_card)                                                   AS personCount,
+        SUM(CASE WHEN m.insurance_status = '正常参保' THEN 1 ELSE 0 END)             AS activeCount,
+        SUM(CASE WHEN m.insurance_type   = '居民医保' THEN 1 ELSE 0 END)             AS residentCount,
+        SUM(CASE WHEN m.insurance_type   = '职工医保' THEN 1 ELSE 0 END)             AS workerCount,
+        IFNULL(SUM(m.payment_amount), 0)                                            AS paymentTotal,
+        IFNULL(SUM(m.subsidy_amount), 0)                                            AS subsidyTotal
+    </sql>
+
+    <select id="trendByDay" resultType="java.util.LinkedHashMap">
+        SELECT m.insurance_date AS statDate,
+               <include refid="Trend_Series_Metrics"/>
+        FROM medical_insurance m
+        LEFT JOIN household h ON m.id_card = h.id_card
+        WHERE <include refid="Series_Year_Filter"/>
+
+        <if test="type != null and type != ''">AND m.insurance_type = #{type}</if>
+        <if test="status != null and status != ''">AND m.insurance_status = #{status}</if>
+        <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        GROUP BY m.insurance_date
+        ORDER BY m.insurance_date
+    </select>
+
+    <select id="trendByMonth" resultType="java.util.LinkedHashMap">
+        SELECT MONTH(m.insurance_date) AS statMonth,
+               <include refid="Trend_Series_Metrics"/>
+        FROM medical_insurance m
+        LEFT JOIN household h ON m.id_card = h.id_card
+        WHERE <include refid="Series_Year_Filter"/>
+
+        <if test="type != null and type != ''">AND m.insurance_type = #{type}</if>
+        <if test="status != null and status != ''">AND m.insurance_status = #{status}</if>
+        <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        GROUP BY statMonth
+        ORDER BY statMonth
+    </select>
+
+    <select id="trendByYear" resultType="java.util.LinkedHashMap">
+        SELECT
+            <include refid="Trend_Year_Key"/>                                          AS statYear,
+            COUNT(*)                                                                    AS recordCount,
+            COUNT(DISTINCT m.id_card)                                                   AS personCount,
+            SUM(CASE WHEN m.insurance_status = '正常参保' THEN 1 ELSE 0 END)             AS activeCount,
+            SUM(CASE WHEN m.insurance_type   = '居民医保' THEN 1 ELSE 0 END)             AS residentCount,
+            SUM(CASE WHEN m.insurance_type   = '职工医保' THEN 1 ELSE 0 END)             AS workerCount,
+            IFNULL(SUM(m.payment_amount), 0)                                            AS paymentTotal,
+            IFNULL(SUM(m.subsidy_amount), 0)                                            AS subsidyTotal
+        FROM medical_insurance m
+        LEFT JOIN household h ON m.id_card = h.id_card
+        WHERE <include refid="Trend_Year_Key"/> BETWEEN #{startYear} AND #{endYear}
+        <if test='"payDate".equals(dim)'>AND m.insurance_date IS NOT NULL</if>
+        <if test="type != null and type != ''">AND m.insurance_type = #{type}</if>
+        <if test="status != null and status != ''">AND m.insurance_status = #{status}</if>
+        <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        GROUP BY statYear
+        ORDER BY statYear
+    </select>
+
+    <!--
+      月/日分布曲线的年度筛选，两种口径：
+      by=date 按缴费日期所在自然年（横轴与该年 1~12 月对齐，无日期的记录整体排除）
+      by=fee  按参保年度圈定「哪一年的费」，横轴仍取缴费月份，故会出现上一年 9~12 月的跨年预缴
+    -->
+    <sql id="Series_Year_Filter">
+        <choose>
+            <when test='"date".equals(by)'>YEAR(m.insurance_date) = CAST(#{year} AS UNSIGNED)</when>
+            <otherwise>m.insurance_year LIKE CONCAT('%', #{year}, '%')</otherwise>
+        </choose>
+    </sql>
+
+</mapper>

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.DisabilityInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.DisabilityInfo">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="disability_no" property="disabilityNo"/>
+        <result column="disability_category" property="disabilityCategory"/>
+        <result column="disability_level" property="disabilityLevel"/>
+        <result column="certificate_date" property="certificateDate"/>
+        <result column="validity_end" property="validityEnd"/>
+        <result column="certify_status" property="certifyStatus"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+        <result column="contact_phone" property="contactPhone"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        d.id, d.id_card, d.disability_no, d.disability_category, d.disability_level,
+        d.certificate_date, d.validity_end, d.certify_status,
+        d.remark, d.create_time, d.update_time,
+        h.name as household_name, h.household_no, h.group_name,
+        h.phone as contact_phone
+    </sql>
+
+    <sql id="Find_From">
+        FROM disability_info d
+        LEFT JOIN household h ON d.id_card = h.id_card
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR d.id_card LIKE CONCAT('%', #{keyword}, '%')
+                 OR d.disability_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">AND d.disability_category = #{category}</if>
+            <if test="level != null and level != ''">AND d.disability_level = #{level}</if>
+            <if test="status != null and status != ''">AND d.certify_status = #{status}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </sql>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        WHERE d.id_card = #{idCard}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        ORDER BY d.create_time DESC
+    </select>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY d.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY ${sortColumn} ${sortDir}, d.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               SUM(CASE WHEN d.certify_status IN ('持证','有效') THEN 1 ELSE 0 END) AS validCount,
+               SUM(CASE WHEN (d.certify_status IS NULL OR d.certify_status NOT IN ('注销','吊销')) AND d.disability_level IN ('一级','二级') THEN 1 ELSE 0 END) AS severeCount
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO disability_info (
+            id_card, disability_no, disability_category, disability_level,
+            certificate_date, validity_end, certify_status, remark
+        ) VALUES (
+            #{idCard}, #{disabilityNo}, #{disabilityCategory}, #{disabilityLevel},
+            #{certificateDate}, #{validityEnd}, #{certifyStatus}, #{remark}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE disability_info
+        <set>
+            <if test="disabilityNo != null">disability_no = #{disabilityNo},</if>
+            <if test="disabilityCategory != null">disability_category = #{disabilityCategory},</if>
+            <if test="disabilityLevel != null">disability_level = #{disabilityLevel},</if>
+            <if test="certificateDate != null">certificate_date = #{certificateDate},</if>
+            <if test="validityEnd != null">validity_end = #{validityEnd},</if>
+            <if test="certifyStatus != null">certify_status = #{certifyStatus},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <delete id="deleteByIdCard">
+        DELETE FROM disability_info WHERE id_card = #{idCard}
+    </delete>
+
+</mapper>

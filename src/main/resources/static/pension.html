@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="stylesheet" href="/css/common.css?v=1">
+    <link rel="stylesheet" href="/css/pension.css?v=1">
+    <link rel="stylesheet" href="/css/mobile.css?v=1">
+</head>
+<body>
+
+<div id="sidebar"></div>
+
+<div class="main-content">
+    <div class="container">
+        <div class="header">
+            <h1>👴 养老保险信息管理</h1>
+            <div style="display:flex;gap:10px;">
+                <a href="/" class="btn btn-back">🏠 返回首页</a>
+                <button class="btn" style="background:rgba(255,255,255,0.2);color:white;" onclick="openAddModal()">➕ 新增养老</button>
+            </div>
+        </div>
+        <div class="content">
+            <div class="stats-grid">
+                <div class="stat-card"><div class="stat-value" id="totalCount">0</div><div class="stat-label">参保总人数</div></div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);"><div class="stat-value" id="totalPayment">¥0</div><div class="stat-label">年缴费总额</div></div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);"><div class="stat-value" id="totalReceive">0</div><div class="stat-label">待遇人员数</div></div>
+            </div>
+            <div class="card">
+                <div class="card-title">🔍 查询养老保险</div>
+                <div class="search-row">
+                    <input type="text" id="keyword" placeholder="🔍 搜索姓名或身份证号">
+                    <select id="insuranceYear">
+                        <option value="">📅 全部年度</option>
+                        <option value="2026">2026年度</option>
+                        <option value="2025">2025年度</option>
+                        <option value="2024">2024年度</option>
+                    </select>
+                    <select id="insuranceType">
+                        <option value="">👴 全部类型</option>
+                        <option value="城镇职工养老保险">城镇职工养老保险</option>
+                        <option value="城乡居民养老保险">城乡居民养老保险</option>
+                    </select>
+                    <select id="insuranceStatus">
+                        <option value="">✅ 全部状态</option>
+                        <option value="正常缴费">正常缴费</option>
+                        <option value="待遇人员">待遇人员</option>
+                        <option value="暂停缴费">暂停缴费</option>
+                        <option value="暂停待遇">暂停待遇（去世/失踪/判刑）</option>
+                    </select>
+                </div>
+                <div style="display:flex;gap:12px;">
+                    <button class="btn btn-primary" onclick="searchPension()">🔍 搜索</button>
+                    <button class="btn btn-secondary" onclick="resetSearch()">🔄 重置</button>
+                    <button class="btn btn-ghost" id="btnSyncRoles"
+                            onclick="syncRoleTags('/api/pension/recalc-roles','养老待遇', loadPensionData)">🔄 手动同步标签</button>
+                    <button class="btn btn-secondary" onclick="exportPension()">📤 导出Excel</button>
+                    <label class="btn btn-secondary" style="cursor:pointer;">📥 导入Excel
+                        <input type="file" id="importFile" accept=".xlsx,.xls" style="display:none;" onchange="importPension(this)">
+                    </label>
+                    <button class="btn btn-ghost" onclick="downloadPensionTemplate()">📄 下载模板</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>姓名</th><th>身份证号</th><th>组别</th><th>参保年度</th><th>养老类型</th>
+                            <th>社保卡号</th><th>缴费年限</th>
+                            <th>基本金额</th><th>个人金额</th><th>月待遇</th>
+                            <th>个人账户</th><th>状态</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pensionTable"><tr><td colspan="13"><div class="empty-state"><div class="icon">📭</div><div class="text">暂无数据</div></div></td></tr></tbody>
+                </table>
+            </div>
+            <div id="pagination"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑模态框 -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">✏️ 编辑养老保险信息</h3>
+            <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editId">
+            <div class="form-group"><label class="form-label">身份证号 *</label><input type="text" id="editIdCard" class="form-input" placeholder="请输入身份证号"></div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">参保年度</label><input type="text" id="editInsuranceYear" class="form-input" placeholder="如：2026"></div>
+                <div class="form-group">
+                    <label class="form-label">养老类型</label>
+                    <select id="editInsuranceType" class="form-input">
+                        <option value="">请选择</option>
+                        <option value="城镇职工养老保险">城镇职工养老保险</option>
+                        <option value="城乡居民养老保险">城乡居民养老保险</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">社保卡号</label><input type="text" id="editInsuranceNo" class="form-input" placeholder="请输入社保卡号"></div>
+                <div class="form-group">
+                    <label class="form-label">参保状态</label>
+                    <select id="editInsuranceStatus" class="form-input">
+                        <option value="">请选择</option>
+                        <option value="正常缴费">正常缴费</option>
+                        <option value="待遇人员">待遇人员</option>
+                        <option value="暂停缴费">暂停缴费</option>
+                        <option value="暂停待遇">暂停待遇（去世/失踪/判刑）</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">缴费金额（元/年）</label><input type="number" id="editPaymentAmount" class="form-input" step="0.01" placeholder="0.00"></div>
+                <div class="form-group"><label class="form-label">已缴费年限</label><input type="number" id="editPaymentYears" class="form-input" placeholder="0"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">基本金额（元/月）</label>
+                    <input type="number" id="editBasicAmount" class="form-input" step="0.01" placeholder="0.00" oninput="recomputeMonthly()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">个人金额（元/月）</label>
+                    <input type="number" id="editPersonalAmount" class="form-input" step="0.01" placeholder="0.00" oninput="recomputeMonthly()">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">月待遇金额（自动 = 基本 + 个人）</label>
+                    <input type="number" id="editMonthlyAmount" class="form-input" step="0.01" readonly style="background:#f1f5f9;">
+                </div>
+                <div class="form-group"><label class="form-label">个人账户余额（元）</label><input type="number" id="editPersonalAccount" class="form-input" step="0.01" placeholder="0.00"></div>
+            </div>
+            <div class="form-group"><label class="form-label">参保地址</label><input type="text" id="editInsuranceAddress" class="form-input" placeholder="请输入参保地址"></div>
+            <div class="form-group"><label class="form-label">参保单位</label><input type="text" id="editInsuranceCompany" class="form-input" placeholder="请输入参保单位"></div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">是否贫困户</label><select id="editIsPoverty" class="form-input"><option value="否">否</option><option value="是">是</option></select></div>
+                <div class="form-group"><label class="form-label">是否低保户</label><select id="editIsLowIncome" class="form-input"><option value="否">否</option><option value="是">是</option></select></div>
+            </div>
+            <div class="form-group"><label class="form-label">政府补贴金额（元）</label><input type="number" id="editSubsidyAmount" class="form-input" step="0.01" placeholder="0.00"></div>
+            <div class="form-group"><label class="form-label">备注</label><textarea id="editRemark" class="form-input" rows="2" placeholder="请输入备注"></textarea></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+            <button class="btn btn-primary" onclick="savePension()">💾 保存</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/common.js?v=5"></script>
+<script src="/js/pension.js?v=7"></script>
+<script src="/js/role-tag.js?v=4"></script>
+
+</body>
+</html>

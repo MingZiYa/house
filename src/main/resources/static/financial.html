@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="stylesheet" href="/css/common.css?v=2">
+    <link rel="stylesheet" href="/css/financial.css?v=2">
+    <link rel="stylesheet" href="/css/mobile.css?v=1">
+</head>
+<body>
+
+<div id="sidebar"></div>
+
+<div class="main-content">
+    <div class="container">
+        <div class="header">
+            <h1>💰 存折/银行卡信息管理</h1>
+            <div style="display:flex;gap:10px;">
+                <a href="/" class="btn btn-back">🏠 返回首页</a>
+                <button class="btn" style="background:rgba(255,255,255,0.2);color:white;" onclick="openAddModal()">➕ 新增账户</button>
+            </div>
+        </div>
+        <div class="content">
+            <div class="stats-grid">
+                <div class="stat-card" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                    <div class="stat-value" id="totalCount">0</div>
+                    <div class="stat-label">账户总数</div>
+                </div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);">
+                    <div class="stat-value" id="totalBalance">¥0</div>
+                    <div class="stat-label">总余额</div>
+                </div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                    <div class="stat-value" id="totalSubsidy">¥0</div>
+                    <div class="stat-label">补贴总额</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">🔍 查询存折/银行卡</div>
+                <div class="search-row">
+                    <input type="text" id="keyword" placeholder="🔍 搜索姓名或身份证号">
+                    <select id="bankName">
+                        <option value="">🏦 全部银行</option>
+                        <option value="中国工商银行">中国工商银行</option>
+                        <option value="中国农业银行">中国农业银行</option>
+                        <option value="中国建设银行">中国建设银行</option>
+                        <option value="中国邮政储蓄银行">中国邮政储蓄银行</option>
+                        <option value="农村信用社">农村信用社</option>
+                    </select>
+                    <select id="accountType">
+                        <option value="">💳 全部类型</option>
+                        <option value="存折">存折</option>
+                        <option value="银行卡">银行卡</option>
+                        <option value="社保卡">社保卡</option>
+                    </select>
+                    <select id="accountStatus">
+                        <option value="">✅ 全部状态</option>
+                        <option value="正常">正常</option>
+                        <option value="冻结">冻结</option>
+                    </select>
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn-primary" onclick="searchFinancial()">🔍 搜索</button>
+                    <button class="btn btn-secondary" onclick="resetSearch()">🔄 重置</button>
+                    <button class="btn btn-secondary" onclick="exportFinancial()">📤 导出 Excel</button>
+                    <button class="btn btn-secondary" onclick="document.getElementById('importFile').click()">📥 导入 Excel</button>
+                    <button class="btn btn-secondary" onclick="downloadTemplate()">📄 下载模板</button>
+                    <input type="file" id="importFile" accept=".xlsx" style="display:none" onchange="importFinancial(this)">
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>姓名</th>
+                            <th>身份证号</th>
+                            <th>组别</th>
+                            <th>银行名称</th>
+                            <th>银行账号</th>
+                            <th>账户类型</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="financialTable">
+                        <tr><td colspan="8"><div class="empty-state"><div class="icon">💰</div><div class="text">加载中...</div></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="pagination"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑模态框 -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">✏️ 编辑金融信息</h3>
+            <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="editId">
+            <div class="form-group">
+                <label class="form-label">身份证号 *</label>
+                <input type="text" id="editIdCard" class="form-input" placeholder="请输入身份证号">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">银行名称</label>
+                    <select id="editBankName" class="form-input">
+                        <option value="">请选择</option>
+                        <option value="中国工商银行">中国工商银行</option>
+                        <option value="中国农业银行">中国农业银行</option>
+                        <option value="中国建设银行">中国建设银行</option>
+                        <option value="中国邮政储蓄银行">中国邮政储蓄银行</option>
+                        <option value="农村信用社">农村信用社</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">账户类型</label>
+                    <select id="editAccountType" class="form-input">
+                        <option value="">请选择</option>
+                        <option value="存折">存折</option>
+                        <option value="银行卡">银行卡</option>
+                        <option value="社保卡">社保卡</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">银行账号</label>
+                    <input type="text" id="editBankAccount" class="form-input" placeholder="请输入银行账号">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">账户状态</label>
+                    <select id="editAccountStatus" class="form-input">
+                        <option value="">请选择</option>
+                        <option value="正常">正常</option>
+                        <option value="冻结">冻结</option>
+                        <option value="注销">注销</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">账户余额（元）</label>
+                    <input type="number" id="editBalance" class="form-input" step="0.01" placeholder="0.00">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">月收入（元）</label>
+                    <input type="number" id="editMonthlyIncome" class="form-input" step="0.01" placeholder="0.00">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">开户日期</label>
+                    <input type="date" id="editOpenDate" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">开户支行</label>
+                    <input type="text" id="editOpenBranch" class="form-input" placeholder="请输入开户支行">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">补贴类型</label>
+                    <select id="editSubsidyType" class="form-input">
+                        <option value="">无</option>
+                        <option value="低保金">低保金</option>
+                        <option value="养老金">养老金</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">补贴金额（元）</label>
+                    <input type="number" id="editSubsidyAmount" class="form-input" step="0.01" placeholder="0.00">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">备注</label>
+                <textarea id="editRemark" class="form-input" rows="3" placeholder="请输入备注信息"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveFinancial()">💾 保存</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/common.js?v=5"></script>
+<script src="/js/financial.js?v=4"></script>
+
+</body>
+</html>

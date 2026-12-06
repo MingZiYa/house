@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.AccessLogMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.AccessLog">
+        <id column="id" property="id"/>
+        <result column="event" property="event"/>
+        <result column="username" property="username"/>
+        <result column="ip" property="ip"/>
+        <result column="user_agent" property="userAgent"/>
+        <result column="detail" property="detail"/>
+        <result column="http_status" property="httpStatus"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_access_log (event, username, ip, user_agent, detail, http_status)
+        VALUES (#{event}, #{username}, #{ip}, #{userAgent}, #{detail}, #{httpStatus})
+    </insert>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="event != null and event != ''">AND event = #{event}</if>
+            <if test="username != null and username != ''">AND username LIKE CONCAT('%', #{username}, '%')</if>
+            <if test="ip != null and ip != ''">AND ip LIKE CONCAT('%', #{ip}, '%')</if>
+            <if test="keyword != null and keyword != ''">AND detail LIKE CONCAT('%', #{keyword}, '%')</if>
+            <if test="start != null">AND create_time &gt;= #{start}</if>
+            <if test="end != null">AND create_time &lt;= #{end}</if>
+        </where>
+    </sql>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT id, event, username, ip, user_agent, detail, http_status, create_time
+        FROM sys_access_log
+        <include refid="Find_Where"/>
+        ORDER BY id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*) FROM sys_access_log
+        <include refid="Find_Where"/>
+    </select>
+
+    <delete id="deleteBefore">
+        DELETE FROM sys_access_log WHERE create_time &lt; #{before}
+    </delete>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT id, event, username, ip, user_agent, detail, http_status, create_time
+        FROM sys_access_log
+        <include refid="Find_Where"/>
+        ORDER BY id DESC
+        LIMIT 100000
+    </select>
+
+</mapper>

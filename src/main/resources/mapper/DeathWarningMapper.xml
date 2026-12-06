@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.DeathWarningMapper">
+
+    <sql id="Dead">
+        (h.status LIKE '%死亡%' OR h.status LIKE '%去世%' OR h.status LIKE '%身故%')
+    </sql>
+
+    <select id="findDeadDibao" resultType="java.util.LinkedHashMap">
+        SELECT h.id_card AS idCard, h.name AS name, h.group_name AS groupName, h.phone AS contactPhone, h.death_date AS deathDate
+        FROM household h
+        WHERE <include refid="Dead"/>
+          AND EXISTS (SELECT 1 FROM dibao_info d WHERE d.id_card = h.id_card
+                      AND COALESCE(d.dibao_status,'正常') NOT IN ('停保','暂停'))
+        ORDER BY h.group_name, h.id_card
+    </select>
+
+    <select id="findDeadTekun" resultType="java.util.LinkedHashMap">
+        SELECT h.id_card AS idCard, h.name AS name, h.group_name AS groupName, h.phone AS contactPhone, h.death_date AS deathDate
+        FROM household h
+        WHERE <include refid="Dead"/>
+          AND EXISTS (SELECT 1 FROM tekun_info t WHERE t.id_card = h.id_card
+                      AND (t.tekun_status IS NULL OR TRIM(t.tekun_status) = ''
+                           OR (t.tekun_status NOT LIKE '%停%' AND t.tekun_status NOT LIKE '%注销%' AND t.tekun_status NOT LIKE '%终止%')))
+        ORDER BY h.group_name, h.id_card
+    </select>
+
+    <select id="findDeadDisability" resultType="java.util.LinkedHashMap">
+        SELECT h.id_card AS idCard, h.name AS name, h.group_name AS groupName, h.phone AS contactPhone, h.death_date AS deathDate
+        FROM household h
+        WHERE <include refid="Dead"/>
+          AND EXISTS (SELECT 1 FROM disability_info di WHERE di.id_card = h.id_card
+                      AND di.certify_status IN ('持证','有效','正常'))
+        ORDER BY h.group_name, h.id_card
+    </select>
+
+    <select id="findDeadSubsidy" resultType="java.util.LinkedHashMap">
+        SELECT h.id_card AS idCard, h.name AS name, h.group_name AS groupName, h.phone AS contactPhone, h.death_date AS deathDate
+        FROM household h
+        WHERE <include refid="Dead"/>
+          AND EXISTS (SELECT 1 FROM subsidy_info s WHERE s.id_card = h.id_card
+                      AND (s.living_status = '正常' OR s.nursing_status = '正常'))
+        ORDER BY h.group_name, h.id_card
+    </select>
+
+    <select id="findDeadGaoling" resultType="java.util.LinkedHashMap">
+        SELECT h.id_card AS idCard, h.name AS name, h.group_name AS groupName, h.phone AS contactPhone, h.death_date AS deathDate
+        FROM household h
+        WHERE <include refid="Dead"/>
+          AND EXISTS (SELECT 1 FROM gaoling_info g WHERE g.id_card = h.id_card
+                      AND (g.gaoling_status IS NULL OR TRIM(g.gaoling_status) = ''
+                           OR (g.gaoling_status NOT LIKE '%停%' AND g.gaoling_status NOT LIKE '%注销%' AND g.gaoling_status NOT LIKE '%终止%')))
+        ORDER BY h.group_name, h.id_card
+    </select>
+
+    <select id="findDeadPension" resultType="java.util.LinkedHashMap">
+        SELECT h.id_card AS idCard, h.name AS name, h.group_name AS groupName, h.phone AS contactPhone, h.death_date AS deathDate
+        FROM household h
+        WHERE <include refid="Dead"/>
+          AND EXISTS (SELECT 1 FROM pension_insurance p WHERE p.id_card = h.id_card
+                      AND (p.insurance_status IS NULL OR TRIM(p.insurance_status) = ''
+                           OR (p.insurance_status NOT LIKE '%停%' AND p.insurance_status NOT LIKE '%注销%' AND p.insurance_status NOT LIKE '%终止%')))
+        ORDER BY h.group_name, h.id_card
+    </select>
+
+</mapper>

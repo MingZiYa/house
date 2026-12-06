@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.GaolingInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.GaolingInfo">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="age_category" property="ageCategory"/>
+        <result column="birth_date" property="birthDate"/>
+        <result column="age" property="age"/>
+        <result column="approval_date" property="approvalDate"/>
+        <result column="end_date" property="endDate"/>
+        <result column="gaoling_status" property="gaolingStatus"/>
+        <result column="monthly_amount" property="monthlyAmount"/>
+        <result column="bank_account" property="bankAccount"/>
+        <result column="bank_name" property="bankName"/>
+        <result column="payment_cycle" property="paymentCycle"/>
+        <result column="address" property="address"/>
+        <result column="contact_phone" property="contactPhone"/>
+        <result column="health_status" property="healthStatus"/>
+        <result column="living_status" property="livingStatus"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        g.id, g.id_card, g.age_category, g.birth_date, g.age,
+        g.approval_date, g.end_date, g.gaoling_status,
+        g.monthly_amount,
+        g.bank_account, g.bank_name, g.payment_cycle,
+        g.address,
+        g.health_status, g.living_status,
+        g.remark, g.create_time, g.update_time,
+        h.name as household_name, h.household_no, h.group_name,
+        h.phone as contact_phone
+    </sql>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM gaoling_info g
+        LEFT JOIN household h ON g.id_card = h.id_card
+        WHERE g.id_card = #{idCard}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM gaoling_info g
+        LEFT JOIN household h ON g.id_card = h.id_card
+        ORDER BY g.create_time DESC
+    </select>
+
+    <sql id="Find_From">
+        FROM gaoling_info g
+        LEFT JOIN household h ON g.id_card = h.id_card
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR g.id_card LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">AND (<include refid="Live_Age_Category"/>) = #{category}</if>
+            <if test="status != null and status != ''">AND g.gaoling_status = #{status}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </sql>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY g.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY ${sortColumn} ${sortDir}, g.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <sql id="Is_Active">COALESCE(g.gaoling_status, '正常') = '正常'</sql>
+
+    <!-- 实时年龄：查询时按生日现算，老数据 birth_date 为空才退回快照列 g.age。
+         筛选、统计、排序统一走这里，避免「列表实时显示、搜索吃快照」两套口径错位 -->
+    <sql id="Live_Age">COALESCE(TIMESTAMPDIFF(YEAR, g.birth_date, CURDATE()), g.age)</sql>
+
+    <sql id="Live_Age_Category">
+        CASE
+            WHEN <include refid="Live_Age"/> >= 100 THEN '100岁以上'
+            WHEN <include refid="Live_Age"/> >= 90  THEN '90-99岁'
+            WHEN <include refid="Live_Age"/> >= 80  THEN '80-89岁'
+            ELSE g.age_category
+        END
+    </sql>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               SUM(CASE WHEN <include refid="Is_Active"/> THEN 1 ELSE 0 END) AS activeCount,
+               SUM(CASE WHEN g.gaoling_status = '办理中' THEN 1 ELSE 0 END) AS processingCount,
+               SUM(CASE WHEN g.gaoling_status = '停发' THEN 1 ELSE 0 END) AS stoppedCount,
+               SUM(CASE WHEN <include refid="Live_Age"/> >= 80  AND <include refid="Is_Active"/> THEN 1 ELSE 0 END) AS over80,
+               SUM(CASE WHEN <include refid="Live_Age"/> >= 90  AND <include refid="Is_Active"/> THEN 1 ELSE 0 END) AS over90,
+               SUM(CASE WHEN <include refid="Live_Age"/> >= 100 AND <include refid="Is_Active"/> THEN 1 ELSE 0 END) AS over100,
+               IFNULL(SUM(CASE WHEN <include refid="Is_Active"/> THEN g.monthly_amount END), 0) AS monthlyTotal
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO gaoling_info (
+            id_card, age_category, birth_date, age,
+            approval_date, end_date, gaoling_status,
+            monthly_amount,
+            bank_account, bank_name, payment_cycle,
+            address,
+            health_status, living_status, remark
+        ) VALUES (
+            #{idCard}, #{ageCategory}, #{birthDate}, #{age},
+            #{approvalDate}, #{endDate}, #{gaolingStatus},
+            #{monthlyAmount},
+            #{bankAccount}, #{bankName}, #{paymentCycle},
+            #{address},
+            #{healthStatus}, #{livingStatus}, #{remark}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE gaoling_info
+        <set>
+            <if test="ageCategory != null">age_category = #{ageCategory},</if>
+            <if test="birthDate != null">birth_date = #{birthDate},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="approvalDate != null">approval_date = #{approvalDate},</if>
+            <!-- 状态驱动清空（同就业模块口径）：恢复成「正常」= 正在发放，过去的停发日期必须抹掉。
+                 注意 <if test="endDate != null"> 传 null 只会跳过该列、清不掉，所以这里显式写 NULL；
+                 显式传了停发日期（如停发当天由 service 补的值）仍以传入为准 -->
+            <choose>
+                <when test="endDate != null">end_date = #{endDate},</when>
+                <when test='gaolingStatus != null and "正常".equals(gaolingStatus)'>end_date = NULL,</when>
+            </choose>
+            <if test="gaolingStatus != null">gaoling_status = #{gaolingStatus},</if>
+            <if test="monthlyAmount != null">monthly_amount = #{monthlyAmount},</if>
+            <if test="bankAccount != null">bank_account = #{bankAccount},</if>
+            <if test="bankName != null">bank_name = #{bankName},</if>
+            <if test="paymentCycle != null">payment_cycle = #{paymentCycle},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="healthStatus != null">health_status = #{healthStatus},</if>
+            <if test="livingStatus != null">living_status = #{livingStatus},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <delete id="deleteByIdCard">
+        DELETE FROM gaoling_info WHERE id_card = #{idCard}
+    </delete>
+
+    <!-- 生日是入库快照，年龄/类别跨年度会失真：这里按真实生日重算并回写，
+         与 frontend/utils/idCard.js 周岁口径一致；限定 80+，不动分档以下的边缘记录 -->
+    <update id="refreshAges">
+        UPDATE gaoling_info
+        SET age = TIMESTAMPDIFF(YEAR, birth_date, CURDATE()),
+            age_category = CASE
+                WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) >= 100 THEN '100岁以上'
+                WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) >= 90  THEN '90-99岁'
+                WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) >= 80  THEN '80-89岁'
+                ELSE age_category
+            END
+        WHERE birth_date IS NOT NULL
+          AND TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) >= 80
+    </update>
+
+</mapper>

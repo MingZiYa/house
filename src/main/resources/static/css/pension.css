@@ -1,0 +1,4 @@
+/* 文件: src/main/resources/static/css/pension.css
+   pension 页面主题：橙色系；通用样式全部走 common.css */
+:root { --primary: #f59e0b; --primary-dark: #d97706; --primary-rgb: 245, 158, 11; }
+.tag-yellow { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); color: #92400e; }

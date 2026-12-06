@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.FamilyRelationMapper">
+
+    <select id="findByCard" resultType="java.util.LinkedHashMap">
+        SELECT r.id, r.a_id_card AS aIdCard, r.b_id_card AS bIdCard, r.rel, r.remark,
+               ha.name AS aName, hb.name AS bName,
+               ha.gender AS aGender, hb.gender AS bGender,
+               CASE WHEN ha.id_card IS NULL THEN NULL
+                    WHEN TRIM(COALESCE(ha.status,'')) = '' THEN '正常' ELSE ha.status END AS aStatus,
+               CASE WHEN hb.id_card IS NULL THEN NULL
+                    WHEN TRIM(COALESCE(hb.status,'')) = '' THEN '正常' ELSE hb.status END AS bStatus,
+               ha.household_no AS aHouseholdNo, hb.household_no AS bHouseholdNo,
+               hs.household_no AS selfHouseholdNo
+        FROM family_relation r
+        LEFT JOIN household ha ON ha.id_card = r.a_id_card
+        LEFT JOIN household hb ON hb.id_card = r.b_id_card
+        LEFT JOIN household hs ON hs.id_card = #{idCard}
+        WHERE r.a_id_card = #{idCard} OR r.b_id_card = #{idCard}
+        ORDER BY r.id DESC
+    </select>
+
+    <select id="findByHouseholdNo" resultType="java.util.LinkedHashMap">
+        SELECT r.id, r.a_id_card AS aIdCard, r.b_id_card AS bIdCard, r.rel,
+               ha.name AS aName, hb.name AS bName,
+               ha.gender AS aGender, hb.gender AS bGender,
+               ha.status AS aStatus, hb.status AS bStatus,
+               ha.household_no AS aHouseholdNo, hb.household_no AS bHouseholdNo
+        FROM family_relation r
+        LEFT JOIN household ha ON ha.id_card = r.a_id_card
+        LEFT JOIN household hb ON hb.id_card = r.b_id_card
+        WHERE ha.household_no = #{householdNo} OR hb.household_no = #{householdNo}
+        ORDER BY r.id DESC
+    </select>
+
+    <select id="countPair" resultType="int">
+        SELECT COUNT(*) FROM family_relation
+        WHERE (a_id_card = #{a} AND b_id_card = #{b})
+           OR (a_id_card = #{b} AND b_id_card = #{a})
+    </select>
+
+    <select id="countHousehold" resultType="int">
+        SELECT COUNT(*) FROM household WHERE id_card = #{idCard}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO family_relation (a_id_card, b_id_card, rel, remark)
+        VALUES (#{a}, #{b}, #{rel}, #{remark})
+    </insert>
+
+    <delete id="deleteById">
+        DELETE FROM family_relation WHERE id = #{id}
+    </delete>
+
+</mapper>

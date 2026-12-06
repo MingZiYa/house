@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.SysUserMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.SysUser">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password" property="password"/>
+        <result column="real_name" property="realName"/>
+        <result column="role" property="role"/>
+        <result column="perms" property="perms"/>
+        <result column="enabled" property="enabled"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="findByUsername" resultMap="BaseResultMap">
+        SELECT * FROM sys_user WHERE username = #{username} LIMIT 1
+    </select>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT id, username, real_name, role, perms, enabled, create_time, update_time
+        FROM sys_user WHERE id = #{id}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT id, username, real_name, role, perms, enabled, create_time, update_time
+        FROM sys_user ORDER BY id ASC
+    </select>
+
+    <select id="countAll" resultType="int">
+        SELECT COUNT(*) FROM sys_user
+    </select>
+
+    <select id="countEnabledAdmins" resultType="int">
+        SELECT COUNT(*) FROM sys_user WHERE role = 'ADMIN' AND enabled = 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user (username, password, real_name, role, perms, enabled)
+        VALUES (#{username}, #{password}, #{realName}, #{role}, #{perms}, #{enabled})
+    </insert>
+
+    <update id="updatePassword">
+        UPDATE sys_user SET password = #{password} WHERE id = #{id}
+    </update>
+
+    <update id="updateEnabled">
+        UPDATE sys_user SET enabled = #{enabled} WHERE id = #{id}
+    </update>
+
+    <update id="updatePerms">
+        UPDATE sys_user SET perms = #{perms} WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM sys_user WHERE id = #{id}
+    </delete>
+
+</mapper>

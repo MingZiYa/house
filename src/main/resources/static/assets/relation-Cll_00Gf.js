@@ -1,0 +1,1 @@
+import{a3 as e}from"./index-BNdcnmpo.js";const a=o=>e.get(`/api/relation/${encodeURIComponent(o)}`),n=o=>e.post("/api/relation",o),i=o=>e.delete(`/api/relation/${o}`),l=o=>e.get(`/api/relation/of-household/${encodeURIComponent(o)}`);export{n as a,l as b,a as l,i as r};

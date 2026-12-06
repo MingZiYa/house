@@ -1,0 +1,537 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- Mapper 命名空间，对应 Mapper 接口全路径 -->
+<mapper namespace="com.hp.house.mapper.HouseholdMapper">
+
+    <!-- 结果映射：数据库列名 -> Java 属性名 -->
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.Household">
+        <!-- 主键映射 -->
+        <id column="id" property="id"/>
+
+        <!-- 基础信息映射 -->
+        <result column="household_no" property="householdNo"/>
+        <result column="name" property="name"/>
+        <result column="relation" property="relation"/>
+        <result column="gender" property="gender"/>
+        <result column="age" property="age"/>
+        <result column="group_name" property="group"/>
+        <result column="region" property="region"/>
+        <result column="town" property="town"/>
+        <result column="detail" property="detail"/>
+
+        <!-- 联系信息映射 -->
+        <result column="phone" property="phone"/>
+        <result column="id_card" property="idCard"/>
+
+        <!-- 状态信息映射 -->
+        <result column="status" property="status"/>
+        <result column="remark" property="remark"/>
+        <result column="death_date" property="deathDate"/>
+        <result column="insurance_type" property="insuranceType"/>
+
+        <!-- 角色标识映射（12个布尔字段） -->
+        <result column="is_dibao" property="isDibao"/>
+        <result column="is_dibian" property="isDibian"/>
+        <result column="is_tekun" property="isTekun"/>
+        <result column="is_zhongcan" property="isZhongcan"/>
+        <result column="is_tuiyiren" property="isTuiyiren"/>
+        <result column="is_dangyuan" property="isDangyuan"/>
+        <result column="is_tuopinhu" property="isTuopinhu"/>
+        <result column="is_jiancehu" property="isJiancehu"/>
+        <result column="is_gaoling" property="isGaoling"/>
+        <result column="is_yanglao" property="isYanglao"/>
+        <result column="is_huli" property="isHuli"/>
+        <result column="is_shenghuo" property="isShenghuo"/>
+        <result column="is_guer" property="isGuer"/>
+        <result column="is_wfry" property="isWfry"/>
+        <result column="is_college" property="isCollege"/>
+        <result column="is_employed" property="isEmployed"/>
+
+        <!-- 角色标签映射 -->
+        <result column="roles" property="roles"/>
+    </resultMap>
+
+    <!-- 基础列列表，用于 SELECT 查询 -->
+    <sql id="Base_Column_List">
+        id, household_no, name, relation, gender, age, group_name, region, town, detail,
+        phone, id_card, status, remark, death_date, insurance_type,
+        is_dibao, is_dibian, is_tekun, is_zhongcan, is_tuiyiren, is_dangyuan,
+        is_tuopinhu, is_jiancehu, is_gaoling, is_yanglao, is_huli, is_shenghuo,
+        is_guer, is_wfry, is_college, is_employed,
+        roles
+    </sql>
+
+    <!-- 查询所有记录，按户号和姓名排序 -->
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM household
+        ORDER BY household_no, name
+    </select>
+
+    <!-- 根据关键词模糊查询（姓名、身份证、手机号） -->
+    <select id="findByNameOrIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM household
+        WHERE name LIKE CONCAT('%', #{keyword}, '%')
+           OR id_card LIKE CONCAT('%', #{keyword}, '%')
+           OR phone LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY household_no, name
+    </select>
+
+    <sql id="Find_From">FROM household</sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (name LIKE CONCAT('%', #{keyword}, '%')
+                 OR id_card LIKE CONCAT('%', #{keyword}, '%')
+                 OR phone LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="group != null and group != ''">AND group_name = #{group}</if>
+            <if test="role != null and role != ''">AND roles LIKE CONCAT('%', #{role}, '%')</if>
+            <if test="status != null and status != ''">AND status = #{status}</if>
+            <include refid="Ins_Filter"/>
+        </where>
+    </sql>
+
+    <!-- 多条件组合查询 -->
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY household_no, name
+    </select>
+
+    <!-- 精确模式：DB 真分页 + 聚合，单位=人 -->
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY household_no, name, id
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS personCount,
+               COUNT(DISTINCT NULLIF(household_no, '')) AS householdCount,
+               SUM(CASE WHEN is_dibao = 1 THEN 1 ELSE 0 END) AS dibaoCount,
+               SUM(CASE WHEN is_tekun = 1 THEN 1 ELSE 0 END) AS tekunCount,
+               (SELECT COUNT(*) FROM child_info WHERE subsidy_status = '正常') AS childCount
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <!-- 同户模式：命中的“户”为单位分页，再批量取该户全部成员 -->
+    <select id="listHouseholdNoPage" resultType="java.lang.String">
+        SELECT DISTINCT household_no
+        FROM household
+        <where>
+            household_no IS NOT NULL AND household_no &lt;&gt; ''
+            <if test="keyword != null and keyword != ''">
+                AND (name LIKE CONCAT('%', #{keyword}, '%')
+                 OR id_card LIKE CONCAT('%', #{keyword}, '%')
+                 OR phone LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="group != null and group != ''">AND group_name = #{group}</if>
+            <if test="role != null and role != ''">AND roles LIKE CONCAT('%', #{role}, '%')</if>
+            <if test="status != null and status != ''">AND status = #{status}</if>
+            <include refid="Ins_Filter"/>
+        </where>
+        ORDER BY household_no
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countMatchedHouseholds" resultType="long">
+        SELECT COUNT(DISTINCT household_no)
+        FROM household
+        <where>
+            household_no IS NOT NULL AND household_no &lt;&gt; ''
+            <if test="keyword != null and keyword != ''">
+                AND (name LIKE CONCAT('%', #{keyword}, '%')
+                 OR id_card LIKE CONCAT('%', #{keyword}, '%')
+                 OR phone LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="group != null and group != ''">AND group_name = #{group}</if>
+            <if test="role != null and role != ''">AND roles LIKE CONCAT('%', #{role}, '%')</if>
+            <if test="status != null and status != ''">AND status = #{status}</if>
+            <include refid="Ins_Filter"/>
+        </where>
+    </select>
+
+    <select id="findByHouseholdNos" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM household
+        WHERE household_no IN
+        <foreach collection="nos" item="no" open="(" separator="," close=")">#{no}</foreach>
+        ORDER BY household_no, name
+    </select>
+
+    <select id="summaryForHouseholds" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS personCount,
+               COUNT(DISTINCT NULLIF(household_no, '')) AS householdCount,
+               SUM(CASE WHEN is_dibao = 1 THEN 1 ELSE 0 END) AS dibaoCount,
+               SUM(CASE WHEN is_tekun = 1 THEN 1 ELSE 0 END) AS tekunCount,
+               (SELECT COUNT(*) FROM child_info WHERE subsidy_status = '正常') AS childCount
+        FROM household
+        WHERE household_no IN (
+            SELECT DISTINCT household_no FROM household
+            <where>
+                household_no IS NOT NULL AND household_no &lt;&gt; ''
+                <if test="keyword != null and keyword != ''">
+                    AND (name LIKE CONCAT('%', #{keyword}, '%')
+                     OR id_card LIKE CONCAT('%', #{keyword}, '%')
+                     OR phone LIKE CONCAT('%', #{keyword}, '%'))
+                </if>
+                <if test="group != null and group != ''">AND group_name = #{group}</if>
+                <if test="role != null and role != ''">AND roles LIKE CONCAT('%', #{role}, '%')</if>
+                <if test="status != null and status != ''">AND status = #{status}</if>
+                <include refid="Ins_Filter"/>
+            </where>
+        )
+    </select>
+
+    <!-- 根据户号查询同户所有成员 -->
+    <select id="findByHouseholdNo" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM household
+        WHERE household_no = #{householdNo}
+        ORDER BY name
+    </select>
+
+    <!-- 批量反查各户户主：只取展示必需的 3 列；relation 是自由文本，故用传入的关键字集合匹配 -->
+    <select id="findHeadMembersByNos" resultMap="BaseResultMap">
+        SELECT household_no, name, relation
+        FROM household
+        WHERE TRIM(IFNULL(relation, '')) IN
+        <foreach collection="rels" item="r" open="(" separator="," close=")">#{r}</foreach>
+        AND household_no IN
+        <foreach collection="nos" item="no" open="(" separator="," close=")">#{no}</foreach>
+    </select>
+
+    <!-- 专用：仅改「与户主关系」。/update 里 relation 被强制置 null，故必须有这条独立 SQL -->
+    <update id="updateRelationByIdCard">
+        UPDATE household
+        SET relation = #{relation}
+        WHERE id_card = #{idCard}
+    </update>
+
+    <!-- 根据ID查询单条记录 -->
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM household
+        WHERE id = #{id}
+    </select>
+
+    <!-- 插入单条记录，使用数据库自增主键 -->
+    <insert id="insert" parameterType="com.hp.house.entity.Household" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO household (
+            household_no, name, relation, gender, age, group_name, region, town, detail,
+            phone, id_card, status, remark, death_date, insurance_type,
+            is_dibao, is_dibian, is_tekun, is_zhongcan, is_tuiyiren, is_dangyuan,
+            is_tuopinhu, is_jiancehu, is_gaoling, is_yanglao, is_huli, is_shenghuo,
+            is_guer, is_wfry, is_college, is_employed,
+            roles
+        ) VALUES (
+            #{householdNo}, #{name}, #{relation}, #{gender}, #{age}, #{group}, #{region}, #{town}, #{detail},
+            #{phone}, #{idCard}, #{status}, #{remark}, #{deathDate}, #{insuranceType},
+            #{isDibao}, #{isDibian}, #{isTekun}, #{isZhongcan}, #{isTuiyiren}, #{isDangyuan},
+            #{isTuopinhu}, #{isJiancehu}, #{isGaoling}, #{isYanglao}, #{isHuli}, #{isShenghuo},
+            #{isGuer}, #{isWfry}, #{isCollege}, #{isEmployed},
+            #{roles}
+        )
+    </insert>
+
+    <!-- 批量插入记录（使用 foreach 标签遍历列表） -->
+    <insert id="batchInsert">
+        INSERT INTO household (
+            household_no, name, relation, gender, age, group_name, region, town, detail,
+            phone, id_card, status, remark, death_date, insurance_type,
+            is_dibao, is_dibian, is_tekun, is_zhongcan, is_tuiyiren, is_dangyuan,
+            is_tuopinhu, is_jiancehu, is_gaoling, is_yanglao, is_huli, is_shenghuo,
+            is_guer, is_wfry, is_college, is_employed,
+            roles
+        ) VALUES
+        <foreach collection="list" item="item" separator=",">
+            (
+                #{item.householdNo}, #{item.name}, #{item.relation}, #{item.gender}, #{item.age}, #{item.group}, #{item.region}, #{item.town}, #{item.detail},
+                #{item.phone}, #{item.idCard}, #{item.status}, #{item.remark}, #{item.deathDate}, #{item.insuranceType},
+                #{item.isDibao}, #{item.isDibian}, #{item.isTekun}, #{item.isZhongcan}, #{item.isTuiyiren}, #{item.isDangyuan},
+                #{item.isTuopinhu}, #{item.isJiancehu}, #{item.isGaoling}, #{item.isYanglao}, #{item.isHuli}, #{item.isShenghuo},
+                #{item.isGuer}, #{item.isWfry}, #{item.isCollege}, #{item.isEmployed},
+                #{item.roles}
+            )
+        </foreach>
+    </insert>
+
+    <!-- 动态更新记录（只更新非空字段） -->
+    <update id="update" parameterType="com.hp.house.entity.Household">
+        UPDATE household
+        <set>
+            <!-- 基础信息 -->
+            <if test="householdNo != null">household_no = #{householdNo},</if>
+            <if test="name != null">name = #{name},</if>
+            <if test="relation != null">relation = #{relation},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="group != null">group_name = #{group},</if>
+            <if test="region != null">region = #{region},</if>
+            <if test="town != null">town = #{town},</if>
+            <if test="detail != null">detail = #{detail},</if>
+
+            <!-- 联系信息 -->
+            <if test="phone != null">phone = #{phone},</if>
+
+            <!-- 状态信息 -->
+            <if test="status != null">status = #{status},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <choose>
+                <when test="status != null and (status.contains('死亡') or status.contains('去世') or status.contains('身故'))">
+                    <if test="deathDate != null">death_date = #{deathDate},</if>
+                </when>
+                <when test="status != null">
+                    death_date = NULL,
+                </when>
+                <otherwise>
+                    <if test="deathDate != null">death_date = #{deathDate},</if>
+                </otherwise>
+            </choose>
+            <if test="insuranceType != null">insurance_type = #{insuranceType},</if>
+
+            <!-- 角色标识（12个布尔字段） -->
+            <if test="isDibao != null">is_dibao = #{isDibao},</if>
+            <if test="isDibian != null">is_dibian = #{isDibian},</if>
+            <if test="isTekun != null">is_tekun = #{isTekun},</if>
+            <if test="isZhongcan != null">is_zhongcan = #{isZhongcan},</if>
+            <if test="isTuiyiren != null">is_tuiyiren = #{isTuiyiren},</if>
+            <if test="isDangyuan != null">is_dangyuan = #{isDangyuan},</if>
+            <if test="isTuopinhu != null">is_tuopinhu = #{isTuopinhu},</if>
+            <if test="isJiancehu != null">is_jiancehu = #{isJiancehu},</if>
+            <if test="isGaoling != null">is_gaoling = #{isGaoling},</if>
+            <if test="isYanglao != null">is_yanglao = #{isYanglao},</if>
+            <if test="isHuli != null">is_huli = #{isHuli},</if>
+            <if test="isShenghuo != null">is_shenghuo = #{isShenghuo},</if>
+            <if test="isGuer != null">is_guer = #{isGuer},</if>
+            <if test="isWfry != null">is_wfry = #{isWfry},</if>
+            <if test="isCollege != null">is_college = #{isCollege},</if>
+            <if test="isEmployed != null">is_employed = #{isEmployed},</if>
+
+            <!-- 角色标签 -->
+            <if test="roles != null">roles = #{roles},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除记录 -->
+    <delete id="deleteById">
+        DELETE FROM household WHERE id = #{id}
+    </delete>
+
+    <!-- 清空表 -->
+    <delete id="deleteAll">
+        DELETE FROM household
+    </delete>
+
+    <!-- 根据身份证号查询单条记录 -->
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM household
+        WHERE id_card = #{idCard}
+    </select>
+
+    <select id="findByNo" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM household
+        WHERE household_no = #{householdNo}
+        ORDER BY CASE WHEN relation LIKE '%户主%' THEN 0 ELSE 1 END, id
+    </select>
+
+    <!-- 根据身份证号更新记录 -->
+    <update id="updateByHousehold" parameterType="com.hp.house.entity.Household">
+        UPDATE household
+        <set>
+            <!-- 基础信息 -->
+            <if test="householdNo != null">household_no = #{householdNo},</if>
+            <if test="name != null">name = #{name},</if>
+            <if test="relation != null">relation = #{relation},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <if test="age != null">age = #{age},</if>
+            <if test="group != null">group_name = #{group},</if>
+            <if test="region != null">region = #{region},</if>
+            <if test="town != null">town = #{town},</if>
+            <if test="detail != null">detail = #{detail},</if>
+
+            <!-- 联系信息 -->
+            <if test="phone != null">phone = #{phone},</if>
+
+            <!-- 状态信息 -->
+            <if test="status != null">status = #{status},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="deathDate != null">death_date = #{deathDate},</if>
+            <if test="insuranceType != null">insurance_type = #{insuranceType},</if>
+
+            <!-- 角色标识（12个布尔字段） -->
+            <if test="isDibao != null">is_dibao = #{isDibao},</if>
+            <if test="isDibian != null">is_dibian = #{isDibian},</if>
+            <if test="isTekun != null">is_tekun = #{isTekun},</if>
+            <if test="isZhongcan != null">is_zhongcan = #{isZhongcan},</if>
+            <if test="isTuiyiren != null">is_tuiyiren = #{isTuiyiren},</if>
+            <if test="isDangyuan != null">is_dangyuan = #{isDangyuan},</if>
+            <if test="isTuopinhu != null">is_tuopinhu = #{isTuopinhu},</if>
+            <if test="isJiancehu != null">is_jiancehu = #{isJiancehu},</if>
+            <if test="isGaoling != null">is_gaoling = #{isGaoling},</if>
+            <if test="isYanglao != null">is_yanglao = #{isYanglao},</if>
+            <if test="isHuli != null">is_huli = #{isHuli},</if>
+            <if test="isShenghuo != null">is_shenghuo = #{isShenghuo},</if>
+            <if test="isGuer != null">is_guer = #{isGuer},</if>
+            <if test="isWfry != null">is_wfry = #{isWfry},</if>
+            <if test="isCollege != null">is_college = #{isCollege},</if>
+            <if test="isEmployed != null">is_employed = #{isEmployed},</if>
+
+            <!-- 角色标签 -->
+            <if test="roles != null">roles = #{roles},</if>
+        </set>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <!-- 专用：更新状态与死亡日期。deathDate 用 jdbcType=DATE 允许 null 覆盖，实现"改回正常时清空死亡日期" -->
+    <update id="updateStatus">
+        UPDATE household
+        SET status = #{status},
+            death_date = #{deathDate, jdbcType=DATE}
+            <if test="remark != null">, remark = #{remark}</if>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <!-- 专用：仅更新电话；phone 用 jdbcType=VARCHAR 允许 null 覆盖（清空） -->
+    <update id="updatePhone">
+        UPDATE household SET phone = #{phone, jdbcType=VARCHAR} WHERE id_card = #{idCard}
+    </update>
+
+    <!-- 预警过滤：排除异常户口状态；'迁'字模糊匹配覆盖所有变体（迁出/户口外迁/已迁出/外迁/迁离/户口迁出 等） -->
+    <sql id="ExcludeAbnormalHousehold">
+        AND (h.status IS NULL
+             OR (h.status NOT IN ('死亡','户口异常','注销','空挂户')
+                 AND h.status NOT LIKE '%迁%'))
+    </sql>
+
+    <select id="findUpcoming80Birthday" resultType="java.util.LinkedHashMap">
+        SELECT t.id_card AS idCard, t.name, t.group_name AS groupName, t.phone,
+               DATE_FORMAT(t.birth_date, '%Y-%m-%d')                             AS birthDate,
+               TIMESTAMPDIFF(YEAR, t.birth_date, CURDATE())                      AS currentAge,
+               DATE_FORMAT(DATE_ADD(t.birth_date, INTERVAL 80 YEAR), '%Y-%m-%d')  AS turn80Date,
+               DATEDIFF(DATE_ADD(t.birth_date, INTERVAL 80 YEAR), CURDATE())      AS daysLater
+        FROM (
+            SELECT h.id_card, h.name, h.group_name, h.phone,
+                   CASE
+                     WHEN h.id_card REGEXP '^[0-9]{17}[0-9Xx]$'
+                       THEN STR_TO_DATE(CONCAT(SUBSTRING(h.id_card,7,4),'-',SUBSTRING(h.id_card,11,2),'-',SUBSTRING(h.id_card,13,2)), '%Y-%m-%d')
+                     WHEN h.id_card REGEXP '^[0-9]{15}$'
+                       THEN STR_TO_DATE(CONCAT('19',SUBSTRING(h.id_card,7,2),'-',SUBSTRING(h.id_card,9,2),'-',SUBSTRING(h.id_card,11,2)), '%Y-%m-%d')
+                     ELSE NULL
+                   END AS birth_date
+            FROM household h
+            WHERE h.id_card IS NOT NULL
+              AND CHAR_LENGTH(h.id_card) IN (15,18)
+            <include refid="ExcludeAbnormalHousehold"/>
+        ) t
+        WHERE t.birth_date IS NOT NULL
+          AND DATE_ADD(t.birth_date, INTERVAL 80 YEAR) &lt;= DATE_ADD(CURDATE(), INTERVAL 2 MONTH)
+          AND NOT EXISTS (SELECT 1 FROM gaoling_info g WHERE g.id_card = t.id_card)
+        ORDER BY daysLater ASC
+    </select>
+
+    <!--
+      参保类型清洗：IFNULL 兜住 NULL，再去掉制表(9)/换行(10)/回车(13)，最后 TRIM 首尾空格。
+      ★ 这里的 IFNULL 是必需的，不是保险写法：none 分支用 NOT(...) 取反，
+        而 NULL 参与比较得到 NULL，NOT(NULL) 还是 NULL，WHERE 会把该行直接排除 ——
+        少了 IFNULL，「未参保」会一个人也筛不出来。
+    -->
+    <sql id="Ins_Trimmed">
+        TRIM(REPLACE(REPLACE(REPLACE(IFNULL(insurance_type, ''), CHAR(9), ''), CHAR(10), ''), CHAR(13), ''))
+    </sql>
+
+    <!-- 下面三个判定是唯一口径来源，新增年度/类型统计请复用它们，不要再写第四种匹配方式 -->
+    <!-- 纯关键词判定：不含任何排除逻辑，供「已参保」与「断保」两侧各自复用，避免第三第四种匹配写法 -->
+    <sql id="Ins_Kw_Worker">
+        <include refid="Ins_Trimmed"/> LIKE '%职工%'
+    </sql>
+
+    <sql id="Ins_Kw_Resident">
+        (<include refid="Ins_Trimmed"/> LIKE '%居民%'
+         OR <include refid="Ins_Trimmed"/> LIKE '%城乡%'
+         OR <include refid="Ins_Trimmed"/> LIKE '%新农合%'
+         OR <include refid="Ins_Trimmed"/> LIKE '%学生%')
+    </sql>
+
+    <!-- ★ 断保系列哨兵统一以「断保」打头：断 1 年 = 断保-职工医保 / 断保-居民医保，断 N 年 = 断保-N。
+         值里带险种关键词是刻意的（数据库和导出里能直接读懂），因此「已参保」判定必须先排除该前缀 ——
+         否则「断保-居民医保」会被 LIKE '%居民%' 命中，把没缴费的人算进已参保，
+         「已参保 + 未参保 = 总数」这条不变式当场破掉。新增派生态只要保持 断保 前缀就自动安全。 -->
+    <sql id="Ins_Is_Lapsed">
+        <include refid="Ins_Trimmed"/> LIKE '断保%'
+    </sql>
+
+    <sql id="Ins_Is_Worker">
+        (<include refid="Ins_Trimmed"/> NOT LIKE '断保%') AND <include refid="Ins_Kw_Worker"/>
+    </sql>
+
+    <sql id="Ins_Is_Resident">
+        (<include refid="Ins_Trimmed"/> NOT LIKE '断保%') AND <include refid="Ins_Kw_Resident"/>
+    </sql>
+
+    <!-- 已参保 = 职工医保 ∪ 居民医保 ∪ 险种待补。
+         ★ 整条表达式必须被最外层这一对括号包住：Ins_Filter 的 none 分支是「AND NOT <include 本片段/>」，
+           而 include 属文本替换，若把「OR 险种待补」追加在括号外，就会变成 NOT (A OR B) OR C，
+           优先级一错位，「未参保」筛选会莫名多出人来。 -->
+    <sql id="Ins_Is_Insured">
+        ((<include refid="Ins_Is_Worker"/> OR <include refid="Ins_Is_Resident"/>)
+         OR <include refid="Ins_Trimmed"/> = '险种待补')
+    </sql>
+
+    <sql id="Ins_Filter">
+        <if test="ins != null and ins != ''">
+            <choose>
+                <when test='"any".equals(ins)'>
+                    AND <include refid="Ins_Is_Insured"/>
+                </when>
+                <!-- 未参保 = 其余全部：NULL / 空白 / 哨兵 '未参保' / 不规范写法。
+                     断保系列已被 Ins_Is_Worker/Ins_Is_Resident 的前缀排除挡掉，所以天然落在这里，
+                     「已参保 + 未参保 = 总数」依旧成立；断保是未参保的子集。 -->
+                <when test='"none".equals(ins)'>
+                    AND NOT <include refid="Ins_Is_Insured"/>
+                </when>
+                <!-- 断保全体：去年参保今年未续 + 断满两年及以上。哨兵由两个重算方法写入 -->
+                <when test='"lapsed".equals(ins)'>
+                    AND <include refid="Ins_Is_Lapsed"/>
+                </when>
+                <!-- 未续缴的两个险种分支：前缀 + 关键词，与前端「××医保未交」标签一一对应 -->
+                <when test='"lworker".equals(ins)'>
+                    AND <include refid="Ins_Is_Lapsed"/> AND <include refid="Ins_Kw_Worker"/>
+                </when>
+                <when test='"lresident".equals(ins)'>
+                    AND <include refid="Ins_Is_Lapsed"/> AND <include refid="Ins_Kw_Resident"/>
+                </when>
+                <!-- 险种待补：当年有正常参保记录但险种留空。已在保，需要的是补录台账，不是催缴，
+                     所以它属于已参保侧、不属于 lapsed，也永远不该出现在断保名单里。 -->
+                <when test='"pending".equals(ins)'>
+                    AND <include refid="Ins_Trimmed"/> = '险种待补'
+                </when>
+                <when test='"worker".equals(ins)'>
+                    AND <include refid="Ins_Is_Worker"/>
+                </when>
+                <when test='"resident".equals(ins)'>
+                    AND <include refid="Ins_Is_Resident"/>
+                </when>
+            </choose>
+        </if>
+    </sql>
+
+</mapper>

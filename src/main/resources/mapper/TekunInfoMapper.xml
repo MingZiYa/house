@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.TekunInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.TekunInfo">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="tekun_type" property="tekunType"/>
+        <result column="care_level" property="careLevel"/>
+        <result column="approval_date" property="approvalDate"/>
+        <result column="end_date" property="endDate"/>
+        <result column="tekun_status" property="tekunStatus"/>
+        <result column="monthly_amount" property="monthlyAmount"/>
+        <result column="care_amount" property="careAmount"/>
+        <result column="annual_total" property="annualTotal"/>
+        <result column="bank_account" property="bankAccount"/>
+        <result column="bank_name" property="bankName"/>
+        <result column="payment_method" property="paymentMethod"/>
+        <result column="guardian_name" property="guardianName"/>
+        <result column="guardian_phone" property="guardianPhone"/>
+        <result column="guardian_relation" property="guardianRelation"/>
+        <result column="address" property="address"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+        <result column="contact_phone" property="contactPhone"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        t.id, t.id_card, t.tekun_type, t.care_level,
+        t.approval_date, t.end_date, t.tekun_status,
+        t.monthly_amount, t.care_amount, t.annual_total,
+        t.bank_account, t.bank_name, t.payment_method,
+        t.guardian_name, t.guardian_phone, t.guardian_relation, t.address,
+        t.remark, t.create_time, t.update_time,
+        h.name as household_name, h.household_no, h.group_name,
+        h.phone as contact_phone
+    </sql>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM tekun_info t
+        LEFT JOIN household h ON t.id_card = h.id_card
+        WHERE t.id_card = #{idCard}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM tekun_info t
+        LEFT JOIN household h ON t.id_card = h.id_card
+        ORDER BY t.create_time DESC
+    </select>
+
+    <sql id="Find_From">
+        FROM tekun_info t
+        LEFT JOIN household h ON t.id_card = h.id_card
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR t.id_card LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="type != null and type != ''">AND t.tekun_type = #{type}</if>
+            <if test="careLevel != null and careLevel != ''">AND t.care_level = #{careLevel}</if>
+            <if test="status != null and status != ''">AND t.tekun_status = #{status}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </sql>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY t.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY ${sortColumn} ${sortDir}, t.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               IFNULL(SUM(t.monthly_amount), 0) AS monthlyTotal,
+               IFNULL(SUM(t.care_amount), 0)    AS careTotal,
+               IFNULL(SUM(t.annual_total), 0)   AS annualTotal
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO tekun_info (
+            id_card, tekun_type, care_level, approval_date, end_date, tekun_status,
+            monthly_amount, care_amount, annual_total,
+            bank_account, bank_name, payment_method,
+            guardian_name, guardian_phone, guardian_relation, address, remark
+        ) VALUES (
+            #{idCard}, #{tekunType}, #{careLevel}, #{approvalDate}, #{endDate}, #{tekunStatus},
+            #{monthlyAmount}, #{careAmount}, #{annualTotal},
+            #{bankAccount}, #{bankName}, #{paymentMethod},
+            #{guardianName}, #{guardianPhone}, #{guardianRelation}, #{address}, #{remark}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE tekun_info
+        <set>
+            <if test="tekunType != null">tekun_type = #{tekunType},</if>
+            <if test="careLevel != null">care_level = #{careLevel},</if>
+            <if test="approvalDate != null">approval_date = #{approvalDate},</if>
+            <if test="endDate != null">end_date = #{endDate},</if>
+            <if test="tekunStatus != null">tekun_status = #{tekunStatus},</if>
+            <if test="monthlyAmount != null">monthly_amount = #{monthlyAmount},</if>
+            <if test="careAmount != null">care_amount = #{careAmount},</if>
+            <if test="annualTotal != null">annual_total = #{annualTotal},</if>
+            <if test="bankAccount != null">bank_account = #{bankAccount},</if>
+            <if test="bankName != null">bank_name = #{bankName},</if>
+            <if test="paymentMethod != null">payment_method = #{paymentMethod},</if>
+            <if test="guardianName != null">guardian_name = #{guardianName},</if>
+            <if test="guardianPhone != null">guardian_phone = #{guardianPhone},</if>
+            <if test="guardianRelation != null">guardian_relation = #{guardianRelation},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <delete id="deleteByIdCard">
+        DELETE FROM tekun_info WHERE id_card = #{idCard}
+    </delete>
+
+</mapper>

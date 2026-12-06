@@ -1,0 +1,61 @@
+/* 文件: src/main/resources/static/css/financial.css */
+:root {
+    --primary: #10b981;
+    --primary-dark: #059669;
+    --primary-light: #34d399;
+}
+
+/* 侧边栏高亮：当前页对应的 nav-link 上色 */
+.sidebar .nav-link.active {
+    background: rgba(255,255,255,0.22) !important;
+    font-weight: 600;
+}
+
+/* 头部主题渐变（覆盖 common.css 的通用蓝） */
+.main-content .header {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+}
+
+/* 主按钮 / 表头 */
+.main-content .btn-primary,
+.main-content .modal-footer .btn-primary,
+.main-content .modal-body .btn-primary {
+    background: var(--primary);
+}
+.main-content .btn-primary:hover,
+.main-content .modal-footer .btn-primary:hover {
+    background: var(--primary-dark);
+}
+.main-content table thead th {
+    background: linear-gradient(135deg, var(--primary-light) 0%, var(--primary) 100%);
+    color: #fff;
+}
+.main-content .card-title {
+    color: var(--primary-dark);
+    border-left: 4px solid var(--primary);
+}
+
+/* 强调色：账户余额 / 补贴金额 */
+.main-content .money-balance { color: var(--primary-dark); font-weight: 600; }
+.main-content .money-subsidy  { color: #f59e0b; font-weight: 600; }
+.main-content .money-income   { color: #3b82f6; font-weight: 600; }
+
+/* 状态标签：正常=绿 / 冻结=橙 / 注销=红 */
+.main-content .tag-normal    { background:#dcfce7; color:#166534; }
+.main-content .tag-frozen    { background:#fef3c7; color:#a16207; }
+.main-content .tag-canceled  { background:#fee2e2; color:#991b1b; }
+
+/* 银行名徽标 */
+.main-content .bank-name {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    background:#ecfdf5; color: var(--primary-dark); font-size:12px;
+}
+
+/* 敏感账号后 6 位之外打码：JS 里套 span */
+.main-content .masked { color:#94a3b8; letter-spacing:1px; }
+
+/* 响应式：≤768 侧栏变顶栏（与 common.css 一致） */
+@media (max-width: 768px) {
+    .main-content .header { padding: 14px 16px; }
+    .main-content .search-row { flex-wrap: wrap; }
+}

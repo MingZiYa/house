@@ -1,0 +1,63 @@
+/* 文件: src/main/resources/static/css/shell.css */
+.main-content {
+    margin-left: 260px;          /* ★ 关键：common.css 布局继承 */
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 0;                  /* 覆盖 common.css 的 padding，避免撑出滚动条 */
+}
+.workbench { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+.tab-bar {
+    height: 36px; background:#e2e8f0; border-bottom:1px solid #cbd5e1;
+    display:flex; align-items:flex-end; padding:0 8px; gap:4px;
+    overflow-x:auto; white-space:nowrap; flex-shrink:0;
+}
+.tab {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:6px 10px 6px 12px; margin-bottom:-1px;
+    border-radius:8px 8px 0 0; border:1px solid #cbd5e1; border-bottom:none;
+    background:#f1f5f9; cursor:pointer; font-size:13px; color:#475569;
+    max-width:200px;
+}
+.tab:hover { background:#dbeafe; }
+.tab-active { background:#fff; color:#0f172a; font-weight:600; box-shadow:0 -1px 3px rgba(0,0,0,0.06); }
+.tab-icon { font-size:14px; }
+.tab-title { overflow:hidden; text-overflow:ellipsis; }
+.tab-close {
+    border:none; background:transparent; color:#94a3b8;
+    font-size:16px; line-height:1; padding:0 4px; cursor:pointer; border-radius:4px;
+}
+.tab-close:hover { color:#ef4444; background:#fee2e2; }
+
+.view-host { position:relative; flex:1; min-height:0; background:#f8fafc; }
+.home-view { position:absolute; inset:0; overflow:auto; z-index:1; }
+.frame-host { position:absolute; inset:0; z-index:2; pointer-events:none; }
+.frame-host:empty { display:none; }
+.win-frame {
+    position:absolute; inset:0; width:100%; height:100%;
+    border:none; background:#fff; display:none;
+    pointer-events:auto;   /* ★ iframe 本身仍可交互 */
+}
+.frame-active { display:block; }
+
+/* 空 Tab 栏时隐藏 */
+.tab-bar:empty { display:none; }
+
+/* ===== 响应式：≤768 侧栏变顶栏，主内容不再有 margin-left ===== */
+@media (max-width: 768px) {
+    .main-content { margin-left: 0 !important; }
+}
+
+/* ===== 内嵌模式（当前页面被当作 iframe 加载时的自我保护）===== */
+.embed-mode .main-content { margin-left: 0 !important; }
+
+/* 手机：Tab 更紧凑，只留图标 + 截断标题 */
+@media (max-width: 767px) {
+    .tab-bar { height: 32px; padding: 0 4px; gap: 2px; }
+    .tab { padding: 4px 6px 4px 8px; font-size: 12px; max-width: 120px; }
+    .tab-icon { font-size: 12px; }
+    .tab-title { display: none; }        /* 手机上只显图标，节省空间 */
+    .tab-active .tab-title { display: inline; }  /* 当前激活的 Tab 显示标题 */
+    .tab-close { font-size: 14px; }
+}

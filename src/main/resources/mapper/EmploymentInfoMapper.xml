@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.EmploymentInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.EmploymentInfo">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="employment_status" property="employmentStatus"/>
+        <result column="unemployed_reason" property="unemployedReason"/>
+        <result column="work_type" property="workType"/>
+        <result column="work_area" property="workArea"/>
+        <result column="industry" property="industry"/>
+        <result column="employer" property="employer"/>
+        <result column="occupation" property="occupation"/>
+        <result column="region" property="region"/>
+        <result column="start_date" property="startDate"/>
+        <result column="end_date" property="endDate"/>
+        <result column="monthly_income" property="monthlyIncome"/>
+        <result column="social_security" property="socialSecurity"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+        <result column="contact_phone" property="contactPhone"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        c.id, c.id_card, c.employment_status, c.unemployed_reason, c.work_type, c.work_area, c.industry, c.employer, c.occupation,
+        c.region, c.start_date, c.end_date, c.monthly_income, c.social_security, c.remark, c.create_time, c.update_time,
+        h.name as household_name, h.household_no, h.group_name, h.phone as contact_phone
+    </sql>
+
+    <sql id="Find_From">
+        FROM employment_info c
+        LEFT JOIN household h ON c.id_card = h.id_card
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.id_card LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.employer LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != ''">AND c.employment_status = #{status}</if>
+            <if test="workType != null and workType != ''">AND c.work_type = #{workType}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> <include refid="Find_From"/> WHERE c.id = #{id}
+    </select>
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> <include refid="Find_From"/> WHERE c.id_card = #{idCard}
+    </select>
+    <select id="listByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> <include refid="Find_From"/>
+        WHERE c.id_card = #{idCard} ORDER BY c.id DESC
+    </select>
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> <include refid="Find_From"/> ORDER BY c.create_time DESC
+    </select>
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> <include refid="Find_From"/>
+        <include refid="Find_Where"/> ORDER BY c.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY ${sortColumn} ${sortDir}, c.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*) <include refid="Find_From"/> <include refid="Find_Where"/>
+    </select>
+
+    <!-- 就业分析取数：列名显式列出（不走 Base_Column_List），组别过滤复用 h.group_name -->
+    <select id="listForAnalysis" resultMap="BaseResultMap">
+        SELECT c.id, c.id_card, c.employment_status, c.unemployed_reason, c.work_type, c.work_area,
+               c.industry, c.employer, c.occupation, c.region, c.monthly_income, c.social_security,
+               h.name AS household_name, h.household_no, h.group_name
+        <include refid="Find_From"/>
+        <where>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </select>
+
+    <!-- 户籍区划众数：判空必须带 TRIM，与前端 trim 口径一致，否则空白串会被当成多数派 -->
+    <select id="findTopHouseholdRegion" resultType="string">
+        SELECT h.region
+          FROM household h
+         WHERE h.region IS NOT NULL AND TRIM(h.region) &lt;&gt; ''
+         GROUP BY h.region
+         ORDER BY COUNT(*) DESC
+         LIMIT 1
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               COUNT(*) AS personCount,
+               SUM(CASE WHEN c.employment_status = '已就业' THEN 1 ELSE 0 END) AS employedCount,
+               SUM(CASE WHEN c.work_type = '单位职工' THEN 1 ELSE 0 END) AS danweiCount,
+               SUM(CASE WHEN c.employment_status = '未就业' THEN 1 ELSE 0 END) AS unemployedCount,
+               SUM(CASE WHEN c.work_area = '外出务工' THEN 1 ELSE 0 END) AS migrantCount
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO employment_info (
+            id_card, employment_status, unemployed_reason, work_type, work_area, industry, employer, occupation,
+            region, start_date, end_date, monthly_income, social_security, remark
+        ) VALUES (
+            #{idCard}, #{employmentStatus}, #{unemployedReason}, #{workType}, #{workArea}, #{industry}, #{employer}, #{occupation},
+            #{region}, #{startDate}, #{endDate}, #{monthlyIncome}, #{socialSecurity}, #{remark}
+        )
+    </insert>
+
+    <!-- 全字段写：允许把明细列显式置空（切换成未就业时清明细） -->
+    <update id="updateById">
+        UPDATE employment_info
+           SET employment_status = #{employmentStatus},
+               unemployed_reason = #{unemployedReason},
+               work_type         = #{workType},
+               work_area         = #{workArea},
+               industry          = #{industry},
+               employer          = #{employer},
+               occupation        = #{occupation},
+               region            = #{region},
+               start_date        = #{startDate},
+               end_date          = #{endDate},
+               monthly_income    = #{monthlyIncome},
+               social_security   = #{socialSecurity},
+               remark            = #{remark}
+         WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM employment_info WHERE id = #{id}
+    </delete>
+
+</mapper>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="stylesheet" href="/css/common.css?v=1">
+    <link rel="stylesheet" href="/css/medical.css?v=2">
+    <link rel="stylesheet" href="/css/mobile.css?v=1">
+</head>
+<body>
+<div id="sidebar"></div>
+
+<div class="main-content">
+    <div class="container">
+        <div class="header">
+            <h1>🏥 医保信息管理</h1>
+            <div style="display:flex;gap:10px;">
+                <a href="/" class="btn btn-back">🏠 返回首页</a>
+                <button class="btn" style="background:rgba(255,255,255,0.2);color:white;" onclick="openAddModal()">➕ 新增医保</button>
+            </div>
+        </div>
+        <div class="content">
+            <div class="stats-grid">
+                <div class="stat-card" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);"><div class="stat-value" id="totalCount">0</div><div class="stat-label">参保总人数</div></div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);"><div class="stat-value" id="totalPayment">¥0</div><div class="stat-label">年缴费总额</div></div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);"><div class="stat-value" id="totalSubsidy">¥0</div><div class="stat-label">政府补贴总额</div></div>
+            </div>
+            <div class="card">
+                <div class="card-title">🔍 查询医保信息</div>
+                <div class="search-row">
+                    <input type="text" id="keyword" placeholder="🔍 搜索姓名或身份证号">
+                    <select id="insuranceYear">
+                        <option value="">📅 全部年度</option>
+                    </select>
+                    <select id="insuranceType">
+                        <option value="">🏥 全部类型</option>
+                        <option value="职工医保">职工医保</option>
+                        <option value="居民医保">居民医保</option>
+                    </select>
+                    <select id="insuranceStatus">
+                        <option value="">✅ 全部状态</option>
+                        <option value="正常参保">正常参保</option>
+                        <option value="暂停参保">暂停参保</option>
+                        <option value="已注销">已注销</option>
+                    </select>
+                </div>
+                <div class="btn-row">
+                    <button class="btn btn-primary" onclick="searchMedical()">🔍 搜索</button>
+                    <button class="btn btn-secondary" onclick="resetSearch()">🔄 重置</button>
+                    <button class="btn btn-secondary" id="btnSyncInsurance" onclick="syncInsuranceTypes()">🔄 手动同步参保类型</button>
+                    <button class="btn btn-secondary" onclick="exportMedical()">📤 导出Excel</button>
+                    <label class="btn btn-secondary" style="cursor:pointer;">📥 导入Excel
+                        <input type="file" id="importFile" accept=".xlsx,.xls" style="display:none;" onchange="importMedical(this)">
+                    </label>
+                    <button class="btn btn-secondary" onclick="downloadTemplate()">📄 下载模板</button>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>姓名</th><th>身份证号</th><th>组别</th><th>参保年度</th><th>参保日期</th>
+                            <th>医保类型</th><th>缴费金额</th><th>政府补贴</th>
+                            <th>参保地</th><th>参保单位</th><th>状态</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="medicalTable">
+                        <tr><td colspan="13"><div class="empty-state"><div class="icon">📭</div><div class="text">暂无数据</div></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="pagination"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 编辑模态框 -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="modalTitle">✏️ 编辑医保信息</h3>
+            <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group"><label class="form-label">身份证号 *</label><input type="text" id="editIdCard" class="form-input" placeholder="请输入身份证号"></div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">参保年度</label>
+                    <select id="editInsuranceYear" class="form-input">
+                        <option value="">请选择</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">医保类型</label>
+                    <select id="editInsuranceType" class="form-input">
+                        <option value="">请选择</option>
+                        <option value="职工医保">职工医保</option>
+                        <option value="居民医保">居民医保</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group"><label class="form-label">参保日期</label><input type="date" id="editInsuranceDate" class="form-input"></div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">参保状态</label>
+                    <select id="editInsuranceStatus" class="form-input">
+                        <option value="">请选择</option>
+                        <option value="正常参保">正常参保</option>
+                        <option value="暂停参保">暂停参保</option>
+                        <option value="已注销">已注销</option>
+                    </select>
+                </div>
+                <div class="form-group"><label class="form-label">缴费金额（元/年）</label><input type="number" id="editPaymentAmount" class="form-input" step="0.01" placeholder="0.00"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">已缴费年限</label><input type="number" id="editPaymentYears" class="form-input" placeholder="0"></div>
+                <div class="form-group"><label class="form-label">政府补贴金额（元）</label><input type="number" id="editSubsidyAmount" class="form-input" step="0.01" placeholder="0.00"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label class="form-label">参保地</label><input type="text" id="editInsuranceAddress" class="form-input" placeholder="请输入参保地"></div>
+                <div class="form-group"><label class="form-label">参保单位</label><input type="text" id="editInsuranceCompany" class="form-input" placeholder="请输入参保单位"></div>
+            </div>
+            <div class="form-group"><label class="form-label">备注</label><textarea id="editRemark" class="form-input" rows="2" placeholder="请输入备注"></textarea></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+            <button class="btn btn-primary" onclick="saveMedical()">💾 保存</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/common.js?v=5"></script>
+<script src="/js/medical.js?v=4"></script>
+<script src="/js/role-tag.js?v=4"></script>
+
+</body>
+</html>

@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.ChildInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.ChildInfo">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="child_category" property="childCategory"/>
+        <result column="parents_situation" property="parentsSituation"/>
+        <result column="foster_type" property="fosterType"/>
+        <result column="guardian_name" property="guardianName"/>
+        <result column="guardian_phone" property="guardianPhone"/>
+        <result column="approval_date" property="approvalDate"/>
+        <result column="subsidy_standard" property="subsidyStandard"/>
+        <result column="subsidy_status" property="subsidyStatus"/>
+        <result column="exit_date" property="exitDate"/>
+        <result column="school_status" property="schoolStatus"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+        <result column="contact_phone" property="contactPhone"/>
+        <result column="dibao_monthly" property="dibaoMonthly"/>
+        <result column="actual_amount" property="actualAmount"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        c.id, c.id_card, c.child_category, c.parents_situation, c.foster_type,
+        c.guardian_name, c.guardian_phone, c.approval_date, c.subsidy_standard,
+        c.subsidy_status, c.exit_date, c.school_status, c.remark, c.create_time, c.update_time,
+        h.name as household_name, h.household_no, h.group_name,
+        h.phone as contact_phone,
+        IFNULL(db.monthly_amount, 0) AS dibao_monthly,
+        GREATEST(0, IFNULL(c.subsidy_standard, 0) - IFNULL(db.monthly_amount, 0)) AS actual_amount
+    </sql>
+
+    <sql id="Find_From">
+        FROM child_info c
+        LEFT JOIN household h ON c.id_card = h.id_card
+        LEFT JOIN dibao_info db ON db.id_card = c.id_card
+             AND COALESCE(db.dibao_status, '正常') NOT IN ('停保', '暂停')
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.id_card LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.guardian_name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">AND c.child_category = #{category}</if>
+            <if test="status != null and status != ''">AND c.subsidy_status = #{status}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </sql>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        WHERE c.id_card = #{idCard}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY ${sortColumn} ${sortDir}, c.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               SUM(CASE WHEN c.child_category = '孤儿' AND c.subsidy_status = '正常' THEN 1 ELSE 0 END) AS guCount,
+               SUM(CASE WHEN c.child_category = '事实无人抚养' AND c.subsidy_status = '正常' THEN 1 ELSE 0 END) AS wfCount,
+               IFNULL(SUM(CASE WHEN c.subsidy_status = '正常' THEN GREATEST(0, IFNULL(c.subsidy_standard,0) - IFNULL(db.monthly_amount,0)) ELSE 0 END), 0) AS monthlyTotal
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO child_info (
+            id_card, child_category, parents_situation, foster_type,
+            guardian_name, guardian_phone, approval_date, subsidy_standard,
+            subsidy_status, exit_date, school_status, remark
+        ) VALUES (
+            #{idCard}, #{childCategory}, #{parentsSituation}, #{fosterType},
+            #{guardianName}, #{guardianPhone}, #{approvalDate}, #{subsidyStandard},
+            #{subsidyStatus}, #{exitDate}, #{schoolStatus}, #{remark}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE child_info
+        <set>
+            <if test="childCategory != null">child_category = #{childCategory},</if>
+            <if test="parentsSituation != null">parents_situation = #{parentsSituation},</if>
+            <if test="fosterType != null">foster_type = #{fosterType},</if>
+            <if test="guardianName != null">guardian_name = #{guardianName},</if>
+            <if test="guardianPhone != null">guardian_phone = #{guardianPhone},</if>
+            <if test="approvalDate != null">approval_date = #{approvalDate},</if>
+            <if test="subsidyStandard != null">subsidy_standard = #{subsidyStandard},</if>
+            <if test="subsidyStatus != null">subsidy_status = #{subsidyStatus},</if>
+            <if test="exitDate != null">exit_date = #{exitDate},</if>
+            <if test="schoolStatus != null">school_status = #{schoolStatus},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <delete id="deleteByIdCard">
+        DELETE FROM child_info WHERE id_card = #{idCard}
+    </delete>
+
+    <select id="findAgeOutWarnings" resultType="java.util.LinkedHashMap">
+        SELECT t.idCard, t.name, t.groupName, t.childCategory, t.approvalDate, t.subsidyStatus, t.age
+        FROM (
+            SELECT c.id_card AS idCard,
+                   h.name AS name,
+                   h.group_name AS groupName,
+                   c.child_category AS childCategory,
+                   c.approval_date AS approvalDate,
+                   c.subsidy_status AS subsidyStatus,
+                   CASE LENGTH(c.id_card)
+                       WHEN 18 THEN TIMESTAMPDIFF(YEAR, STR_TO_DATE(SUBSTRING(c.id_card,7,8), '%Y%m%d'), CURDATE())
+                       WHEN 15 THEN TIMESTAMPDIFF(YEAR, STR_TO_DATE(CONCAT('19', SUBSTRING(c.id_card,7,6)), '%Y%m%d'), CURDATE())
+                       ELSE NULL
+                   END AS age
+            FROM child_info c
+            LEFT JOIN household h ON c.id_card = h.id_card
+            WHERE c.subsidy_status = '正常'
+            <include refid="com.hp.house.mapper.HouseholdMapper.ExcludeAbnormalHousehold"/>
+        ) t
+        WHERE t.age &gt;= 18
+        ORDER BY t.age DESC, t.groupName
+    </select>
+
+</mapper>

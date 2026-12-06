@@ -1,0 +1,424 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" 
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.PensionInsuranceMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.PensionInsurance">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="insurance_year" property="insuranceYear"/>
+        <result column="insurance_type" property="insuranceType"/>
+        <result column="insurance_no" property="insuranceNo"/>
+        <result column="insurance_status" property="insuranceStatus"/>
+        <result column="verify_outside" property="verifyOutside"/>
+        <result column="verify_card" property="verifyCard"/>
+        <result column="verify_time" property="verifyTime"/>
+        <result column="payment_amount" property="paymentAmount"/>
+        <result column="payment_years" property="paymentYears"/>
+        <result column="total_payment" property="totalPayment"/>
+        <result column="basic_amount" property="basicAmount"/>
+        <result column="basic_effective_month" property="basicEffectiveMonth"/>
+        <result column="personal_amount" property="personalAmount"/>
+        <result column="monthly_amount" property="monthlyAmount"/>
+        <result column="start_date" property="startDate"/>
+        <result column="receive_years" property="receiveYears"/>
+        <result column="insurance_address" property="insuranceAddress"/>
+        <result column="insurance_company" property="insuranceCompany"/>
+        <result column="has_medical" property="hasMedical"/>
+        <result column="account_principal" property="accountPrincipal"/>
+        <result column="account_interest" property="accountInterest"/>
+        <result column="personal_account" property="personalAccount"/>
+        <result column="base_payment" property="basePayment"/>
+        <result column="is_poverty" property="isPoverty"/>
+        <result column="is_low_income" property="isLowIncome"/>
+        <result column="subsidy_amount" property="subsidyAmount"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        p.id, p.id_card, p.insurance_year, p.insurance_type, p.insurance_no,
+        p.insurance_status, p.verify_outside, p.verify_card, p.verify_time,
+        p.payment_amount, p.payment_years, p.total_payment,
+        p.basic_amount, p.basic_effective_month, p.personal_amount,
+        p.monthly_amount,
+        p.start_date, p.receive_years,
+        p.insurance_address, p.insurance_company, p.account_principal, p.account_interest,
+        p.personal_account, p.base_payment,
+        p.is_poverty, p.is_low_income, p.subsidy_amount, p.has_medical, p.remark,
+        p.create_time, p.update_time,
+        h.name as household_name, h.household_no, h.group_name
+    </sql>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pension_insurance p
+        LEFT JOIN household h ON p.id_card = h.id_card
+        WHERE p.id_card = #{idCard}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pension_insurance p
+        LEFT JOIN household h ON p.id_card = h.id_card
+        ORDER BY p.create_time DESC
+    </select>
+
+    <sql id="Find_From">
+        FROM pension_insurance p
+        LEFT JOIN household h ON p.id_card = h.id_card
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR p.id_card LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="year != null and year != ''">AND p.insurance_year = #{year}</if>
+            <if test="type != null and type != ''">
+                AND (p.insurance_type = #{type}
+                     <if test="typeShort != null">OR p.insurance_type = #{typeShort}</if>)
+            </if>
+            <if test="status != null and status != ''">AND p.insurance_status = #{status}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+            <!-- 手工核查筛选：参数为 "" 即筛「未核查」（NULL 与空串合并口径），故只判 null -->
+            <if test="verifyOutside != null">AND IFNULL(p.verify_outside, '') = #{verifyOutside}</if>
+            <if test="verifyCard != null">AND IFNULL(p.verify_card, '') = #{verifyCard}</if>
+        </where>
+    </sql>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY p.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY ${sortColumn} ${sortDir}, p.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               SUM(CASE WHEN p.insurance_status = '待遇人员' THEN 1 ELSE 0 END) AS activeCount,
+               SUM(CASE WHEN p.insurance_status = '待遇申领' THEN 1 ELSE 0 END) AS applyCount,
+               <!-- 待核查仅统计仍在申领链路上的记录；IFNULL 兜底 status 为 NULL 的历史数据，避免 NOT IN 漏计 -->
+               SUM(CASE WHEN IFNULL(p.insurance_status, '') IN ('正常缴费', '待遇申领', '暂停缴费', '')
+                             AND (IFNULL(p.verify_outside, '') = '' OR IFNULL(p.verify_card, '') = '')
+                        THEN 1 ELSE 0 END) AS uncheckedCount,
+               SUM(CASE WHEN p.insurance_status = '外地已领' THEN 1 ELSE 0 END) AS waiDiCount,
+               SUM(CASE WHEN p.insurance_status = '异地领取' THEN 1 ELSE 0 END) AS yiDiCount,
+               SUM(CASE WHEN p.insurance_status = '职工待遇' THEN 1 ELSE 0 END) AS zhiGongCount,
+               IFNULL(SUM(p.monthly_amount), 0) AS monthlyTotal
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO pension_insurance
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            id_card, insurance_year, insurance_type, insurance_no, insurance_status,
+            <if test="hasMedical != null">has_medical,</if>
+            <if test="verifyOutside != null and verifyOutside != ''">verify_outside,</if>
+            <if test="verifyCard != null and verifyCard != ''">verify_card,</if>
+            <if test="verifyTime != null">verify_time,</if>
+            payment_amount, payment_years, total_payment,
+            basic_amount, personal_amount, monthly_amount,
+            <if test="startDate != null">start_date,</if>
+            <if test="receiveYears != null">receive_years,</if>
+            <if test="insuranceAddress != null">insurance_address,</if>
+            <if test="insuranceCompany != null">insurance_company,</if>
+            <if test="accountPrincipal != null">account_principal,</if>
+            <if test="accountInterest != null">account_interest,</if>
+            <if test="personalAccount != null">personal_account,</if>
+            <if test="basePayment != null">base_payment,</if>
+            <if test="isPoverty != null and isPoverty != ''">is_poverty,</if>
+            <if test="isLowIncome != null and isLowIncome != ''">is_low_income,</if>
+            <if test="subsidyAmount != null">subsidy_amount,</if>
+            <if test="remark != null and remark != ''">remark,</if>
+            create_time, update_time,
+        </trim>
+        <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+            #{idCard}, #{insuranceYear}, #{insuranceType}, #{insuranceNo}, #{insuranceStatus},
+            <if test="hasMedical != null">#{hasMedical},</if>
+            <if test="verifyOutside != null and verifyOutside != ''">#{verifyOutside},</if>
+            <if test="verifyCard != null and verifyCard != ''">#{verifyCard},</if>
+            <if test="verifyTime != null">#{verifyTime},</if>
+            #{paymentAmount}, #{paymentYears}, #{totalPayment},
+            #{basicAmount}, #{personalAmount}, #{monthlyAmount},
+            <if test="startDate != null">#{startDate},</if>
+            <if test="receiveYears != null">#{receiveYears},</if>
+            <if test="insuranceAddress != null">#{insuranceAddress},</if>
+            <if test="insuranceCompany != null">#{insuranceCompany},</if>
+            <if test="accountPrincipal != null">#{accountPrincipal},</if>
+            <if test="accountInterest != null">#{accountInterest},</if>
+            <if test="personalAccount != null">#{personalAccount},</if>
+            <if test="basePayment != null">#{basePayment},</if>
+            <if test="isPoverty != null and isPoverty != ''">#{isPoverty},</if>
+            <if test="isLowIncome != null and isLowIncome != ''">#{isLowIncome},</if>
+            <if test="subsidyAmount != null">#{subsidyAmount},</if>
+            <if test="remark != null and remark != ''">#{remark},</if>
+            NOW(), NOW(),
+        </trim>
+    </insert>
+
+    <update id="update">
+        UPDATE pension_insurance
+        <set>
+            <if test="insuranceYear != null">insurance_year = #{insuranceYear},</if>
+            <if test="insuranceType != null">insurance_type = #{insuranceType},</if>
+            <if test="insuranceNo != null">insurance_no = #{insuranceNo},</if>
+            <if test="insuranceStatus != null">insurance_status = #{insuranceStatus},</if>
+            <if test="verifyOutside != null">verify_outside = #{verifyOutside},</if>
+            <if test="verifyCard != null">verify_card = #{verifyCard},</if>
+            <if test="verifyTime != null">verify_time = #{verifyTime},</if>
+            <if test="paymentAmount != null">payment_amount = #{paymentAmount},</if>
+            <if test="paymentYears != null">payment_years = #{paymentYears},</if>
+            <if test="totalPayment != null">total_payment = #{totalPayment},</if>
+            <if test="basicAmount != null">basic_amount = #{basicAmount},</if>
+            <if test="personalAmount != null">personal_amount = #{personalAmount},</if>
+            <if test="monthlyAmount != null">monthly_amount = #{monthlyAmount},</if>
+            <if test="startDate != null">start_date = #{startDate},</if>
+            <if test="receiveYears != null">receive_years = #{receiveYears},</if>
+            <if test="insuranceAddress != null">insurance_address = #{insuranceAddress},</if>
+            <if test="insuranceCompany != null">insurance_company = #{insuranceCompany},</if>
+            <if test="hasMedical != null">has_medical = #{hasMedical},</if>
+            <if test="accountPrincipal != null">account_principal = #{accountPrincipal},</if>
+            <if test="accountInterest != null">account_interest = #{accountInterest},</if>
+            <if test="personalAccount != null">personal_account = #{personalAccount},</if>
+            <if test="basePayment != null">base_payment = #{basePayment},</if>
+            <if test="isPoverty != null">is_poverty = #{isPoverty},</if>
+            <if test="isLowIncome != null">is_low_income = #{isLowIncome},</if>
+            <if test="subsidyAmount != null">subsidy_amount = #{subsidyAmount},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <delete id="deleteByIdCard">
+        DELETE FROM pension_insurance WHERE id_card = #{idCard}
+    </delete>
+
+    <!-- 申领/发放校验取数：出生年→最低年限，SUM(全部年度)→已缴年限，PERIOD_DIFF→距满60月差；
+         同时带出该人是否已被标记为排除类状态（防手工误标）与已手工核查标记 -->
+    <select id="findApplyCheck" resultType="java.util.LinkedHashMap">
+        SELECT p.id                                                                AS id,
+               p.id_card                                                           AS idCard,
+               p.insurance_year                                                    AS insuranceYear,
+               p.insurance_type                                                    AS insuranceType,
+               p.insurance_status                                                  AS insuranceStatus,
+               p.verify_outside                                                    AS verifyOutside,
+               p.verify_card                                                       AS verifyCard,
+               p.start_date                                                        AS startDate,
+               p.basic_amount                                                      AS basicAmount,
+               p.personal_amount                                                   AS personalAmount,
+               p.account_principal                                                 AS accountPrincipal,
+               p.account_interest                                                  AS accountInterest,
+               p.personal_account                                                  AS personalAccount,
+               h.name                                                              AS name,
+               h.group_name                                                        AS groupName,
+               (SELECT COUNT(*) FROM pension_insurance pe
+                 WHERE pe.id_card = p.id_card
+                   AND pe.insurance_status IN ('外地已领','异地领取','职工待遇'))    AS excludedCnt,
+               CAST(YEAR(b.birth_date) AS SIGNED)                                  AS birthYear,
+               LEAST(15, GREATEST(0, CAST(YEAR(b.birth_date) AS SIGNED) - 1952))   AS requiredYears,
+               IFNULL((SELECT SUM(p2.payment_years) FROM pension_insurance p2
+                        WHERE p2.id_card = p.id_card), 0)                          AS paidYears,
+               DATE_FORMAT(DATE_ADD(b.birth_date, INTERVAL 60 YEAR), '%Y-%m')       AS turn60Month,
+               PERIOD_DIFF(DATE_FORMAT(DATE_ADD(b.birth_date, INTERVAL 60 YEAR), '%Y%m'),
+                           DATE_FORMAT(CURDATE(), '%Y%m'))                         AS monthsLater
+        FROM pension_insurance p
+        LEFT JOIN household h ON h.id_card = p.id_card
+        LEFT JOIN (
+            SELECT h2.id_card,
+                   CASE
+                     WHEN h2.id_card REGEXP '^[0-9]{17}[0-9Xx]$'
+                       THEN STR_TO_DATE(CONCAT(SUBSTRING(h2.id_card,7,4),'-',SUBSTRING(h2.id_card,11,2),'-',SUBSTRING(h2.id_card,13,2)), '%Y-%m-%d')
+                     WHEN h2.id_card REGEXP '^[0-9]{15}$'
+                       THEN STR_TO_DATE(CONCAT('19',SUBSTRING(h2.id_card,7,2),'-',SUBSTRING(h2.id_card,9,2),'-',SUBSTRING(h2.id_card,11,2)), '%Y-%m-%d')
+                     ELSE NULL
+                   END AS birth_date
+            FROM household h2
+            WHERE h2.id_card IS NOT NULL AND CHAR_LENGTH(h2.id_card) IN (15,18)
+        ) b ON b.id_card = p.id_card
+        WHERE p.id = #{id}
+    </select>
+
+    <!-- 手工核查标记：按主键精确写，附带时间戳 -->
+    <update id="updateVerifyById">
+        UPDATE pension_insurance
+        SET verify_outside = #{verifyOutside},
+            verify_card    = #{verifyCard},
+            verify_time    = NOW(),
+            update_time    = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatusById">
+        UPDATE pension_insurance
+        SET insurance_status = #{status},
+            <if test="startDate != null">start_date = #{startDate},</if>
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!--
+      养老待遇申领预警（按月判定，不按日）：
+        1) monthsLater = PERIOD_DIFF(满60的年月, 当前年月) ≤ horizonMonths；
+           monthsLater = 0 → 本月满60应申领；> 0 → 未来第 N 个月满60；< 0 → 超期未办，同样预警；
+        2) 户口状态正常（排除死亡/户口异常/迁出/注销，复用 HouseholdMapper 片段）；
+        3) pension_insurance 尚无 insurance_status='待遇人员' 记录。
+      缴费年限校验：requiredYears = LEAST(15, GREATEST(0, birthYear - 1952))
+        1966 → 14，1967 → 15，1968+ 均 15，1952 及以前 → 0
+    -->
+    <select id="findUpcoming60Birthday" resultType="java.util.LinkedHashMap">
+        SELECT t.id_card AS idCard, t.name, t.group_name AS groupName, t.phone,
+               DATE_FORMAT(t.birth_date, '%Y-%m-%d')                             AS birthDate,
+               TIMESTAMPDIFF(YEAR, t.birth_date, CURDATE())                      AS currentAge,
+               DATE_FORMAT(DATE_ADD(t.birth_date, INTERVAL 60 YEAR), '%Y-%m-%d')  AS turn60Date,
+               DATE_FORMAT(DATE_ADD(t.birth_date, INTERVAL 60 YEAR), '%Y-%m')      AS turn60Month,
+               PERIOD_DIFF(DATE_FORMAT(DATE_ADD(t.birth_date, INTERVAL 60 YEAR), '%Y%m'),
+                           DATE_FORMAT(CURDATE(), '%Y%m'))                        AS monthsLater,
+               CAST(YEAR(t.birth_date) AS SIGNED)                                 AS birthYear,
+               LEAST(15, GREATEST(0, CAST(YEAR(t.birth_date) AS SIGNED) - 1952))  AS requiredYears,
+               (SELECT p0.id FROM pension_insurance p0
+                 WHERE p0.id_card = t.id_card
+                 ORDER BY p0.insurance_year DESC, p0.id DESC LIMIT 1)             AS recId,
+               (SELECT p0.insurance_status FROM pension_insurance p0
+                 WHERE p0.id_card = t.id_card
+                 ORDER BY p0.insurance_year DESC, p0.id DESC LIMIT 1)             AS curStatus,
+               (SELECT p0.insurance_type FROM pension_insurance p0
+                 WHERE p0.id_card = t.id_card
+                 ORDER BY p0.insurance_year DESC, p0.id DESC LIMIT 1)             AS pensionType,
+               (SELECT p0.verify_outside FROM pension_insurance p0
+                 WHERE p0.id_card = t.id_card
+                 ORDER BY p0.insurance_year DESC, p0.id DESC LIMIT 1)             AS verifyOutside,
+               (SELECT p0.verify_card FROM pension_insurance p0
+                 WHERE p0.id_card = t.id_card
+                 ORDER BY p0.insurance_year DESC, p0.id DESC LIMIT 1)             AS verifyCard,
+               IFNULL((SELECT SUM(p.payment_years)
+                         FROM pension_insurance p
+                        WHERE p.id_card = t.id_card), 0)                          AS paidYears
+        FROM (
+            SELECT h.id_card, h.name, h.group_name, h.phone,
+                   CASE
+                     WHEN h.id_card REGEXP '^[0-9]{17}[0-9Xx]$'
+                       THEN STR_TO_DATE(CONCAT(SUBSTRING(h.id_card,7,4),'-',SUBSTRING(h.id_card,11,2),'-',SUBSTRING(h.id_card,13,2)), '%Y-%m-%d')
+                     WHEN h.id_card REGEXP '^[0-9]{15}$'
+                       THEN STR_TO_DATE(CONCAT('19',SUBSTRING(h.id_card,7,2),'-',SUBSTRING(h.id_card,9,2),'-',SUBSTRING(h.id_card,11,2)), '%Y-%m-%d')
+                     ELSE NULL
+                   END AS birth_date
+            FROM household h
+            WHERE h.id_card IS NOT NULL
+              AND CHAR_LENGTH(h.id_card) IN (15,18)
+            <include refid="com.hp.house.mapper.HouseholdMapper.ExcludeAbnormalHousehold"/>
+        ) t
+        WHERE t.birth_date IS NOT NULL
+          AND PERIOD_DIFF(DATE_FORMAT(DATE_ADD(t.birth_date, INTERVAL 60 YEAR), '%Y%m'),
+                          DATE_FORMAT(CURDATE(), '%Y%m')) &lt;= #{horizonMonths}
+          AND NOT EXISTS (SELECT 1 FROM pension_insurance p
+                          WHERE p.id_card = t.id_card
+                            AND p.insurance_status IN ('待遇人员','外地已领','异地领取','职工待遇'))
+          <!-- 城镇职工养老不参与城乡居民待遇申领/发放：本人只要有过职工参保记录就整条不预警 -->
+          AND NOT EXISTS (SELECT 1 FROM pension_insurance pw
+                          WHERE pw.id_card = t.id_card
+                            AND (pw.insurance_type LIKE '城镇职工%' OR pw.insurance_type = '职工'))
+        ORDER BY monthsLater ASC, t.group_name, t.id_card
+    </select>
+
+    <!-- 发放：状态 + 账户（本金/利息/余额）+ 待遇（基本/个人/月待遇）+ 起始月 + 适用标准月 一次写入。
+         参数改传实体，避免标量参数过多导致的顺序错位风险 -->
+    <update id="payOutById">
+        UPDATE pension_insurance
+        SET insurance_status      = #{status},
+            <if test="rec.accountPrincipal != null">account_principal = #{rec.accountPrincipal},</if>
+            <if test="rec.accountInterest != null">account_interest = #{rec.accountInterest},</if>
+            <if test="rec.personalAccount != null">personal_account = #{rec.personalAccount},</if>
+            basic_amount          = #{rec.basicAmount},
+            personal_amount       = #{rec.personalAmount},
+            monthly_amount        = #{rec.monthlyAmount},
+            basic_effective_month = #{effectiveMonth},
+            <if test="startDate != null">start_date = #{startDate},</if>
+            update_time           = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 手工核定：只改基本金额与适用标准月，个人金额保持不变；
+         start_date 缺失时按生效月 1 号补齐，已有则不动（避免把历史起始月推后）；
+         备注追加一行核定留痕，便于事后审计（不想污染备注可删掉 trace 那段） -->
+    <update id="markBasicById">
+        UPDATE pension_insurance
+        SET basic_amount          = #{basicAmount},
+            monthly_amount        = #{basicAmount} + IFNULL(personal_amount, 0),
+            basic_effective_month = #{effectiveMonth},
+            start_date            = IFNULL(start_date, STR_TO_DATE(CONCAT(#{effectiveMonth}, '-01'), '%Y-%m-%d')),
+            remark                = IF(#{trace} IS NULL OR #{trace} = '', remark,
+                                       IF(remark IS NULL OR remark = '', #{trace}, CONCAT(remark, '；', #{trace}))),
+            update_time           = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!-- 调标目标行 JOIN：默认每人只取最新年度的待遇记录；allYears=true 时覆盖全部年度。
+         三层结构含义：l=有哪些领取人 → k0=每人最新年度待遇记录 id → k=强制物化，
+         规避 MySQL「不能在 UPDATE 目标表的子查询中直接引用该表」(错误 1093)。 -->
+    <sql id="Adjust_Join">
+        LEFT JOIN household h ON h.id_card = p.id_card
+        <if test="allYears == false">
+            JOIN (
+                SELECT k0.keep_id FROM (
+                    SELECT (SELECT p3.id FROM pension_insurance p3
+                             WHERE p3.id_card = l.id_card
+                               AND p3.insurance_status IN ('待遇人员','已退休')
+                             ORDER BY p3.insurance_year DESC, p3.id DESC LIMIT 1) AS keep_id
+                    FROM (SELECT DISTINCT id_card FROM pension_insurance
+                           WHERE insurance_status IN ('待遇人员','已退休')) l
+                ) k0
+            ) k ON k.keep_id = p.id
+        </if>
+    </sql>
+
+    <sql id="Adjust_Where">
+        <where>
+            p.insurance_status IN ('待遇人员','已退休')
+            <!-- IFNULL 兜底：basic_amount 为 NULL 的历史记录同样需要纳入调标 -->
+            AND IFNULL(p.basic_amount, -1) &lt;&gt; #{basicAmount}
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </sql>
+
+    <select id="summaryAdjustBasic" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS affectedRows,
+               COUNT(DISTINCT p.id_card) AS affectedPersons,
+               IFNULL(SUM(p.monthly_amount), 0) AS beforeMonthly,
+               IFNULL(SUM(#{basicAmount} + IFNULL(p.personal_amount, 0)), 0) AS afterMonthly
+        FROM pension_insurance p
+        <include refid="Adjust_Join"/>
+        <include refid="Adjust_Where"/>
+    </select>
+
+    <update id="adjustBasicAmount">
+        UPDATE pension_insurance p
+        <include refid="Adjust_Join"/>
+        SET p.basic_amount = #{basicAmount},
+            p.monthly_amount = #{basicAmount} + IFNULL(p.personal_amount, 0),
+            <if test="effectiveMonth != null and effectiveMonth != ''">p.basic_effective_month = #{effectiveMonth},</if>
+            p.update_time = NOW()
+        <include refid="Adjust_Where"/>
+    </update>
+
+</mapper>

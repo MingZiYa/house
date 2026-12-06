@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.HouseholdOverviewMapper">
+
+    <select id="findByHouseholdNo" resultType="java.util.LinkedHashMap">
+        SELECT
+            h.id_card       AS idCard,
+            h.name          AS name,
+            h.relation      AS relation,
+            h.gender        AS gender,
+            h.age           AS age,
+            h.group_name    AS groupName,
+            h.phone         AS phone,
+            h.status        AS status,
+            CASE WHEN h.status IS NULL OR TRIM(h.status) = '' THEN '正常' ELSE h.status END AS status,
+            h.roles         AS roles,
+            h.insurance_type AS insuranceType,
+
+            d.dibao_status  AS dibaoStatus,
+            t.tekun_status  AS tekunStatus,
+            g.gaoling_status AS gaolingStatus,
+            s.living_status AS livingStatus,
+            s.nursing_status AS nursingStatus,
+            p.insurance_status AS pensionStatus,
+            m.insurance_status AS medicalStatus,
+            m.insurance_type   AS medicalType,
+            di.certify_status  AS certifyStatus,
+            e.employment_status AS employmentStatus,
+            st.study_status     AS studyStatus
+
+        FROM household h
+        LEFT JOIN dibao_info d ON d.id_card = h.id_card
+        LEFT JOIN tekun_info t ON t.id_card = h.id_card
+        LEFT JOIN gaoling_info g ON g.id_card = h.id_card
+        LEFT JOIN subsidy_info s ON s.id_card = h.id_card
+        LEFT JOIN (
+            SELECT p1.id_card, p1.insurance_status
+            FROM pension_insurance p1
+            WHERE p1.id = (
+                SELECT p2.id FROM pension_insurance p2
+                WHERE p2.id_card = p1.id_card
+                ORDER BY p2.insurance_year DESC, p2.id DESC LIMIT 1
+            )
+        ) p ON p.id_card = h.id_card
+        LEFT JOIN (
+            SELECT m1.id_card, m1.insurance_status, m1.insurance_type
+            FROM medical_insurance m1
+            WHERE m1.id = (
+                SELECT m2.id FROM medical_insurance m2
+                WHERE m2.id_card = m1.id_card
+                ORDER BY m2.insurance_year DESC, m2.id DESC LIMIT 1
+            )
+        ) m ON m.id_card = h.id_card
+        LEFT JOIN disability_info di ON di.id_card = h.id_card
+        LEFT JOIN employment_info e ON e.id_card = h.id_card
+        LEFT JOIN student_info st ON st.id_card = h.id_card
+
+        WHERE h.household_no = #{no}
+        ORDER BY
+            CASE WHEN h.relation IN ('户主','本人','家长') THEN 0 ELSE 1 END,
+            h.age DESC
+    </select>
+
+</mapper>

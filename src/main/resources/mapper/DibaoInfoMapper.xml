@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 文件: src/main/resources/mapper/DibaoInfoMapper.xml -->
+<mapper namespace="com.hp.house.mapper.DibaoInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.DibaoInfo">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="dibao_head_id_card" property="dibaoHeadIdCard"/>
+        <result column="relation_to_head" property="relationToHead"/>
+        <result column="dibao_type" property="dibaoType"/>
+        <result column="dibao_category" property="dibaoCategory"/>
+        <result column="approval_date" property="approvalDate"/>
+        <result column="end_date" property="endDate"/>
+        <result column="dibao_status" property="dibaoStatus"/>
+        <result column="monthly_amount" property="monthlyAmount"/>
+        <result column="annual_amount" property="annualAmount"/>
+        <result column="household_size" property="householdSize"/>
+        <result column="per_capita_income" property="perCapitaIncome"/>
+        <result column="bank_account" property="bankAccount"/>
+        <result column="bank_name" property="bankName"/>
+        <result column="payment_method" property="paymentMethod"/>
+        <result column="manage_dept" property="manageDept"/>
+        <result column="worker_name" property="workerName"/>
+        <result column="worker_phone" property="workerPhone"/>
+        <result column="address" property="address"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_phone" property="householdPhone"/>
+        <result column="group_name" property="groupName"/>
+        <result column="dibao_head_name" property="dibaoHeadName"/>
+        <result column="head_row" property="headRow"/>
+    </resultMap>
+
+    <!-- 人员级取本行 d，户级一律取户主行 hd（成员行 hd 落空时回落本行，兼容脏数据） -->
+    <sql id="Base_Column_List">
+        d.id, d.id_card,
+        <include refid="Head_Key"/> AS dibao_head_id_card,
+        d.relation_to_head,
+        d.remark, d.create_time, d.update_time,
+        d.dibao_type                                        AS dibao_type,
+        d.dibao_category                                    AS dibao_category,
+        COALESCE(hd.approval_date, d.approval_date)           AS approval_date,
+        d.end_date                                            AS end_date,
+        d.dibao_status                                        AS dibao_status,
+        d.monthly_amount,
+        d.annual_amount,
+        COALESCE(hd.household_size, d.household_size)       AS household_size,
+        COALESCE(hd.per_capita_income, d.per_capita_income) AS per_capita_income,
+        COALESCE(hd.bank_account, d.bank_account)           AS bank_account,
+        COALESCE(hd.bank_name, d.bank_name)                 AS bank_name,
+        COALESCE(hd.payment_method, d.payment_method)       AS payment_method,
+        COALESCE(hd.manage_dept, d.manage_dept)             AS manage_dept,
+        COALESCE(hd.worker_name, d.worker_name)             AS worker_name,
+        COALESCE(hd.worker_phone, d.worker_phone)           AS worker_phone,
+        COALESCE(hd.address, d.address)                     AS address,
+        h.name AS household_name, h.group_name, h.phone AS household_phone,
+        hh.name AS dibao_head_name,
+        <include refid="Head_Row_Expr"/> AS head_row
+    </sql>
+
+    <!-- 归类键兜底：dibao_head_id_card 为空时视为本人任户主，自成一户（杜绝空键导致整页无数据） -->
+    <sql id="Head_Key">COALESCE(NULLIF(d.dibao_head_id_card, ''), d.id_card)</sql>
+
+    <!-- 户主行判定表达式：凡是要 ORDER BY 它的语句，都必须用这个片段，不能写别名 head_row -->
+    <sql id="Head_Row_Expr">(d.id_card = <include refid="Head_Key"/>)</sql>
+
+    <sql id="Head_Join">
+        LEFT JOIN dibao_info hd
+               ON hd.id_card = <include refid="Head_Key"/>
+              AND COALESCE(NULLIF(hd.dibao_head_id_card, ''), hd.id_card) = hd.id_card
+        LEFT JOIN household hh ON hh.id_card = <include refid="Head_Key"/>
+    </sql>
+
+    <!-- 筛选打在 COALESCE 后的户级列上，保证命中成员也能带出整户 -->
+    <sql id="Conditions">
+        <if test="keyword != null and keyword != ''">
+            AND (h.name LIKE CONCAT('%', #{keyword}, '%') OR d.id_card LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="type != null and type != ''">
+            AND COALESCE(hd.dibao_type, d.dibao_type) = #{type}
+        </if>
+        <if test="category != null and category != ''">
+            AND d.dibao_category = #{category}
+        </if>
+        <if test="status != null and status != ''">
+            AND d.dibao_status = #{status}
+        </if>
+        <if test="group != null and group != ''">
+            AND h.group_name = #{group}
+        </if>
+        <!-- 只看享受保障金：全户成员月金额都为空/0 的户，因命中不到任何行而整体不入选 -->
+        <if test="onlyFunded != null and onlyFunded">
+            AND d.monthly_amount IS NOT NULL AND d.monthly_amount &gt; 0
+        </if>
+    </sql>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dibao_info d
+        LEFT JOIN household h ON d.id_card = h.id_card
+        <include refid="Head_Join"/>
+        WHERE d.id_card = #{idCard}
+    </select>
+
+    <select id="findHeadRow" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dibao_info d
+        LEFT JOIN household h ON d.id_card = h.id_card
+        <include refid="Head_Join"/>
+        WHERE d.id_card = #{headIdCard}
+          AND <include refid="Head_Key"/> = d.id_card
+        LIMIT 1
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dibao_info d
+        LEFT JOIN household h ON d.id_card = h.id_card
+        <include refid="Head_Join"/>
+        ORDER BY <include refid="Head_Key"/>, head_row DESC, h.name
+    </select>
+
+    <select id="listHeadKeys" resultType="java.lang.String">
+        SELECT <include refid="Head_Key"/>
+        FROM dibao_info d
+        LEFT JOIN household h ON d.id_card = h.id_card
+        <include refid="Head_Join"/>
+        <where><include refid="Conditions"/></where>
+        GROUP BY <include refid="Head_Key"/>
+        ORDER BY MAX(d.create_time) DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countHeads" resultType="int">
+        SELECT COUNT(DISTINCT <include refid="Head_Key"/>)
+        FROM dibao_info d
+        LEFT JOIN household h ON d.id_card = h.id_card
+        <include refid="Head_Join"/>
+        <where><include refid="Conditions"/></where>
+    </select>
+
+    <select id="findByHeads" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dibao_info d
+        LEFT JOIN household h ON d.id_card = h.id_card
+        <include refid="Head_Join"/>
+        WHERE <include refid="Head_Key"/> IN
+        <foreach collection="heads" item="hdKey" open="(" separator="," close=")">#{hdKey}</foreach>
+        <if test="onlyFunded != null and onlyFunded">
+            AND (<include refid="Head_Row_Expr"/> = 1 OR (d.monthly_amount IS NOT NULL AND d.monthly_amount &gt; 0))
+        </if>
+        ORDER BY <include refid="Head_Key"/>, head_row DESC, h.name
+    </select>
+
+    <!-- 按户主 category 分桶：固定排除边缘户（统计界面专用），同一户主身份证 = 同一户 -->
+    <select id="summaryByHeadCategory" resultType="java.util.Map">
+        SELECT
+            CASE
+                WHEN hd.dibao_category LIKE '%整户保%' THEN '整户保'
+                WHEN hd.dibao_category LIKE '%单人保%'
+                  OR hd.dibao_category LIKE '%边缘%'
+                  OR hd.dibao_category LIKE '%底边%'  THEN '单人保'
+                ELSE '其他'
+            END AS bucket,
+            COUNT(DISTINCT <include refid="Head_Key"/>) AS householdCount,
+            COUNT(DISTINCT d.id_card)                   AS memberCount,
+            IFNULL(SUM(DISTINCT d.monthly_amount), 0)   AS monthlyTotal
+        FROM dibao_info d
+        LEFT JOIN household h ON d.id_card = h.id_card
+        <include refid="Head_Join"/>
+        WHERE <include refid="Not_Paused"/>
+          AND d.monthly_amount IS NOT NULL
+          AND d.monthly_amount > 0
+        GROUP BY bucket
+    </select>
+
+    <!-- 在册判定：纯个人记录，NULL 视为正常（未填不影响发放统计） -->
+    <sql id="Not_Paused">COALESCE(d.dibao_status, '正常') NOT IN ('停保', '暂停')</sql>
+
+    <!-- 低保页面专用：默认全包含，onlyFunded=true 时 Conditions 片段自动排除边缘户 -->
+    <select id="summary" resultType="java.util.Map">
+        SELECT
+            COUNT(DISTINCT CASE WHEN <include refid="Not_Paused"/> THEN <include refid="Head_Key"/> END) AS householdCount,
+            COUNT(DISTINCT CASE WHEN <include refid="Not_Paused"/> THEN d.id_card END)                   AS memberCount,
+            IFNULL(SUM(CASE WHEN <include refid="Not_Paused"/> THEN d.monthly_amount END), 0)             AS monthlyTotal,
+            IFNULL(SUM(CASE WHEN <include refid="Not_Paused"/> THEN d.annual_amount  END), 0)             AS annualTotal,
+            COUNT(DISTINCT CASE WHEN NOT (<include refid="Not_Paused"/>) THEN <include refid="Head_Key"/> END) AS pausedHouseholds,
+            COUNT(DISTINCT CASE WHEN NOT (<include refid="Not_Paused"/>) THEN d.id_card END)                    AS pausedMembers,
+            SUM(CASE WHEN <include refid="Not_Paused"/> THEN d.monthly_amount END)                      AS activeMonthly,
+            COUNT(*)                                                                                    AS totalRows
+        FROM dibao_info d
+        LEFT JOIN household h ON d.id_card = h.id_card
+        <include refid="Head_Join"/>
+        <where><include refid="Conditions"/></where>
+    </select>
+
+    <select id="listMemberIdCards" resultType="java.lang.String">
+        SELECT d.id_card FROM dibao_info d
+        WHERE <include refid="Head_Key"/> = #{headIdCard}
+        <!-- 本语句没有 SELECT Base_Column_List，不存在 head_row 别名，必须现算表达式排序 -->
+        ORDER BY <include refid="Head_Row_Expr"/> DESC, d.create_time, d.id
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO dibao_info (
+            id_card, dibao_head_id_card, relation_to_head, dibao_type, dibao_category, approval_date, end_date, dibao_status,
+            monthly_amount, annual_amount, household_size, per_capita_income,
+            bank_account, bank_name, payment_method, manage_dept,
+            worker_name, worker_phone, address, remark
+        ) VALUES (
+            #{idCard}, #{dibaoHeadIdCard}, #{relationToHead}, #{dibaoType}, #{dibaoCategory}, #{approvalDate}, #{endDate}, #{dibaoStatus},
+            #{monthlyAmount}, #{annualAmount}, #{householdSize}, #{perCapitaIncome},
+            #{bankAccount}, #{bankName}, #{paymentMethod}, #{manageDept},
+            #{workerName}, #{workerPhone}, #{address}, #{remark}
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE dibao_info
+        <set>
+            <if test="dibaoHeadIdCard != null">dibao_head_id_card = #{dibaoHeadIdCard},</if>
+            <if test="relationToHead != null">relation_to_head = #{relationToHead},</if>
+            <if test="dibaoType != null">dibao_type = #{dibaoType},</if>
+            <if test="dibaoCategory != null">dibao_category = #{dibaoCategory},</if>
+            <if test="approvalDate != null">approval_date = #{approvalDate},</if>
+            <if test="endDate != null">end_date = #{endDate},</if>
+            <if test="dibaoStatus != null">dibao_status = #{dibaoStatus},</if>
+            monthly_amount = #{monthlyAmount},
+            annual_amount = #{annualAmount},
+            <if test="householdSize != null">household_size = #{householdSize},</if>
+            <if test="perCapitaIncome != null">per_capita_income = #{perCapitaIncome},</if>
+            <if test="bankAccount != null">bank_account = #{bankAccount},</if>
+            <if test="bankName != null">bank_name = #{bankName},</if>
+            <if test="paymentMethod != null">payment_method = #{paymentMethod},</if>
+            <if test="manageDept != null">manage_dept = #{manageDept},</if>
+            <if test="workerName != null">worker_name = #{workerName},</if>
+            <if test="workerPhone != null">worker_phone = #{workerPhone},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id_card = #{idCard}
+    </update>
+
+    <update id="updateFull">
+        UPDATE dibao_info SET
+            dibao_head_id_card = #{dibaoHeadIdCard},
+            relation_to_head   = #{relationToHead},
+            dibao_type         = #{dibaoType},
+            dibao_category     = #{dibaoCategory},
+            approval_date      = #{approvalDate},
+            end_date           = #{endDate},
+            dibao_status       = #{dibaoStatus},
+            household_size     = #{householdSize},
+            per_capita_income  = #{perCapitaIncome},
+            bank_account       = #{bankAccount},
+            bank_name          = #{bankName},
+            payment_method     = #{paymentMethod},
+            manage_dept        = #{manageDept},
+            worker_name        = #{workerName},
+            worker_phone       = #{workerPhone},
+            address            = #{address},
+            remark             = #{remark},
+            update_time        = NOW()
+        WHERE id_card = #{idCard}
+    </update>
+
+    <update id="updateHeadKey">
+        UPDATE dibao_info SET dibao_head_id_card = #{newHead}
+        WHERE dibao_head_id_card = #{oldHead}
+    </update>
+
+    <delete id="deleteByIdCard">
+        DELETE FROM dibao_info WHERE id_card = #{idCard}
+    </delete>
+
+    <!-- 首页低保标签反推：只查三列，一次 IN 拿到本页所有人的 category/status -->
+    <select id="findCategoryStatusByIdCards" resultType="java.util.LinkedHashMap">
+        SELECT d.id_card        AS idCard,
+               d.dibao_category AS dibaoCategory,
+               d.dibao_status   AS dibaoStatus
+        FROM dibao_info d
+        WHERE d.id_card IN
+        <foreach collection="idCards" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+</mapper>

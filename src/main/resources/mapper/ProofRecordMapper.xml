@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.ProofRecordMapper">
+
+    <resultMap id="RM" type="com.hp.house.entity.ProofRecord">
+        <id property="id" column="id"/>
+        <result property="proofNo" column="proof_no"/>
+        <result property="proofType" column="proof_type"/>
+        <result property="personName" column="person_name"/>
+        <result property="idCard" column="id_card"/>
+        <result property="personGroup" column="person_group"/>
+        <result property="content" column="content"/>
+        <result property="unit" column="unit"/>
+        <result property="issueDate" column="issue_date"/>
+        <result property="operator" column="operator"/>
+        <result property="styleJson" column="style_json"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO proof_record (proof_no, proof_type, person_name, id_card, person_group,
+                                  content, unit, issue_date, operator, style_json)
+        VALUES (#{proofNo}, #{proofType}, #{personName}, #{idCard}, #{personGroup},
+                #{content}, #{unit}, #{issueDate}, #{operator}, #{styleJson})
+    </insert>
+
+    <update id="update">
+        UPDATE proof_record SET proof_type = #{proofType}, person_name = #{personName},
+              id_card = #{idCard}, person_group = #{personGroup}, content = #{content}, unit = #{unit},
+              issue_date = #{issueDate}, style_json = #{styleJson}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM proof_record WHERE id = #{id}
+    </delete>
+
+    <select id="search" resultMap="RM">
+        SELECT * FROM proof_record
+        <where>
+            <if test="kw != null and kw != ''">
+                AND (proof_type LIKE CONCAT('%',#{kw},'%')
+                     OR proof_no LIKE CONCAT('%',#{kw},'%')
+                     OR operator LIKE CONCAT('%',#{kw},'%'))
+            </if>
+            <if test="type != null and type != ''">
+                AND proof_type = #{type}
+            </if>
+            <if test="startDate != null and startDate != ''">
+                AND DATE(create_time) &gt;= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND DATE(create_time) &lt;= #{endDate}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+        LIMIT 500
+    </select>
+
+    <select id="findById" resultMap="RM">
+        SELECT * FROM proof_record WHERE id = #{id}
+    </select>
+
+    <select id="maxSeqToday" resultType="int">
+        SELECT COALESCE(MAX(CAST(RIGHT(proof_no, 4) AS SIGNED)), 0)
+        FROM proof_record
+        WHERE proof_no LIKE CONCAT('ZF', DATE_FORMAT(CURDATE(), '%Y%m%d'), '%')
+    </select>
+
+</mapper>

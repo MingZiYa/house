@@ -1,0 +1,40 @@
+services:
+  house:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: house:2.0       # 写死版本号，别用 latest：latest 会让回滚变成重新导包
+    container_name: house
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      TZ: Asia/Shanghai
+      SERVER_PORT: "8080"
+      # ---- 外部 MySQL：与容器同机用 host.docker.internal，跨机直接写局域网 IP ----
+      SPRING_DATASOURCE_URL: "jdbc:mysql://${DB_HOST:-host.docker.internal}:${DB_PORT:-3306}/${DB_NAME:-house}?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai"
+      SPRING_DATASOURCE_USERNAME: "${DB_USER:-house}"
+      SPRING_DATASOURCE_PASSWORD: "${DB_PASSWORD:?请在 .env 中配置 DB_PASSWORD}"
+      HOUSE_CURRENT_YEAR: "2027"
+      # 就业分析的地域基准（省/市/县）；留空则由后端按户籍区划众数自动推导
+      HOUSE_LOCAL_REGION: "${HOUSE_LOCAL_REGION:-}"
+      LOGGING_FILE_NAME: "/app/logs/house.log"
+      HOUSE_JWT_SECRET: "${HOUSE_JWT_SECRET:?请在 .env 中配置 HOUSE_JWT_SECRET}"
+    volumes:
+      - ./logs:/app/logs
+    extra_hosts:
+      - "host.docker.internal:host-gateway"     # Linux/NAS 上解析宿主机的关键；极空间 Docker 支持
+    networks:
+      - house-net
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+networks:
+  house-net:
+    name: house-net
+    driver: bridge

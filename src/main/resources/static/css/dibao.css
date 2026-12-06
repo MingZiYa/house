@@ -1,0 +1,127 @@
+/* 文件: src/main/resources/static/css/dibao.css
+   dibao 页面主题：红色系；其余通用样式走 common.css，低保业务独有样式（户卡片流、成员行、身份浮层等）保留在本文件 */
+:root { --primary: #ef4444; --primary-dark: #dc2626; --primary-rgb: 239, 68, 68; }
+
+/* ⬇ 保留 dibao 独有：户卡片流、成员表、按人/按户 mode-switch、sub 说明、hint、profile、money、mono、toolbar 等
+   请按原文件 dibao.css 中不属于上述通用类的规则原样保留 */
+
+/* ===== 户卡片 ===== */
+.card-list { display: flex; flex-direction: column; gap: 16px; }
+.hh-card { border: 1px solid #fee2e2; border-radius: 14px; overflow: hidden; background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+.hh-card:hover { box-shadow: 0 6px 18px rgba(239, 68, 68, 0.12); }
+.hh-head { display: flex; align-items: center; gap: 14px; padding: 16px 20px; background: linear-gradient(135deg, #fef2f2 0%, #fff7ed 100%); border-bottom: 1px solid #fee2e2; }
+.hh-seq { flex: none; width: 44px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.hh-main { flex: 1; min-width: 0; }
+.hh-name { font-size: 18px; font-weight: 700; color: #b91c1c; }
+.hh-name .crown { font-size: 16px; margin-right: 4px; }
+.hh-id { font-size: 12px; color: #94a3b8; margin-top: 2px; font-family: monospace; }
+.hh-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.hh-body { padding: 16px 20px; }
+.hh-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 18px; }
+.hh-k { font-size: 12px; color: #94a3b8; margin-bottom: 3px; }
+.hh-v { font-size: 15px; color: #1e293b; font-weight: 600; }
+.hh-v.money { color: #dc2626; font-size: 17px; }
+.hh-v.dim { color: #cbd5e1; font-weight: 400; }
+.hh-remark { margin-top: 12px; font-size: 13px; color: #64748b; background: #f8fafc; border-left: 3px solid #e2e8f0; padding: 8px 10px; border-radius: 6px; }
+.no-amount { font-size: 13px; color: #92400e; background: #fffbeb; border-left: 3px solid #f59e0b; padding: 8px 10px; border-radius: 6px; }
+.hh-members { border-top: 1px dashed #fecaca; padding: 12px 20px 4px; }
+.mb-title { font-size: 13px; font-weight: 700; color: #475569; margin-bottom: 8px; }
+table { width: 100%; border-collapse: collapse; background: white; }
+th { padding: 8px 10px; text-align: left; font-weight: 600; font-size: 12px; color: #94a3b8; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid #f8fafc; font-size: 14px; white-space: nowrap; }
+tr.is-head { background: #fff7f7; }
+.mb-name { font-weight: 600; color: #1e293b; }
+.mb-id { font-family: monospace; color: #64748b; font-size: 13px; }
+.mb-ops { text-align: right; }
+.mb-ops button { margin-left: 4px; }
+.mb-more { padding: 8px 10px; }
+.mb-more a { color: #ef4444; font-size: 13px; text-decoration: none; font-weight: 600; cursor: pointer; }
+.hh-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; background: #fcfcfd; border-top: 1px solid #f1f5f9; }
+.card-empty { text-align: center; padding: 60px 20px; color: #94a3b8; background: white; border: 1px dashed #e2e8f0; border-radius: 14px; }
+.card-empty .icon { font-size: 60px; margin-bottom: 12px; }
+
+/* ===== 查询模式切换 ===== */
+.mode-switch { display: flex; gap: 0; margin-bottom: 12px; }
+.mode-btn { padding: 10px 22px; border: 2px solid #ef4444; background: white; color: #ef4444; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mode-btn:first-child { border-radius: 10px 0 0 10px; border-right: none; }
+.mode-btn:last-child { border-radius: 0 10px 10px 0; }
+.mode-btn:hover { background: #fff5f5; }
+.mode-btn.active { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; }
+.mode-desc { font-size: 12px; color: #94a3b8; font-weight: 400; }
+
+/* ===== 金额明细表 ===== */
+.amt-table { margin-top: 4px; }
+.amt-table th { background: #fef2f2; color: #b91c1c; }
+.amt-table td { border-bottom: 1px solid #f1f5f9; }
+.amt-table tr.is-head { background: #fffaf5; }
+input.amt-input { width: 100%; padding: 8px 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px; text-align: right; }
+input.amt-input:focus { outline: none; border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1); }
+.amt-table tfoot td { background: #fef2f2; font-weight: 700; color: #991b1b; font-size: 15px; border-top: 2px solid #fecaca; }
+.amt-sum { text-align: right; font-family: monospace; }
+.auto-cell { text-align: right; color: #64748b; font-family: monospace; }
+
+/* ===== 表单与模态框（此前缺失，导致弹窗平铺） ===== */
+input[readonly], input:disabled { background: #f8fafc; color: #64748b; cursor: not-allowed; }
+.form-group { margin-bottom: 20px; }
+.form-label { display: block; margin-bottom: 8px; font-weight: 600; color: #475569; font-size: 14px; }
+.form-input { width: 100%; padding: 12px 16px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 14px; transition: all 0.3s ease; }
+.form-input:focus { outline: none; border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.hint { font-size: 12px; color: #94a3b8; margin-top: 6px; line-height: 1.5; }
+.section { border: 1px solid #f1f5f9; border-radius: 12px; padding: 16px; margin-bottom: 18px; background: white; }
+.section-title { font-size: 14px; font-weight: 700; color: #b91c1c; margin-bottom: 14px; }
+.tip { font-size: 13px; color: #92400e; background: #fffbeb; border-left: 3px solid #f59e0b; padding: 10px 12px; border-radius: 8px; margin-bottom: 16px; line-height: 1.7; }
+.btn-warning { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: white; }
+.btn-danger { background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); color: white; }
+.btn-info { background: #e0f2fe; color: #075985; }
+.modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); z-index: 1000; }
+.modal.show { display: flex; align-items: center; justify-content: center; }
+.modal-content { background: white; border-radius: 16px; width: 90%; max-width: 860px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+.modal-content.narrow { max-width: 560px; }
+.modal-header { padding: 20px; border-bottom: 2px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+.modal-title { font-size: 20px; font-weight: 700; color: #1e293b; }
+.modal-close { background: none; border: none; font-size: 28px; line-height: 1; cursor: pointer; color: #94a3b8; }
+.modal-close:hover { color: #1e293b; }
+.modal-body { padding: 20px; }
+.modal-footer { padding: 20px; border-top: 2px solid #f1f5f9; display: flex; justify-content: flex-end; gap: 10px; }
+.pagination-bar { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; padding: 16px; background: #f8f9fa; border-radius: 10px; margin-top: 16px; }
+.pagination-bar span { font-size: 14px; color: #475569; }
+.pagination-bar input[type="number"] { width: 70px; padding: 6px 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px; text-align: center; -webkit-appearance: none; }
+.pagination-bar select { padding: 6px 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 14px; }
+.pagination-info { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; font-size: 13px; color: #64748b; }
+.ch-list { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+.ch-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 2px solid #e2e8f0; border-radius: 10px; cursor: pointer; }
+.ch-item:hover { border-color: #fca5a5; background: #fff5f5; }
+.ch-item input { width: 18px; height: 18px; accent-color: #ef4444; flex: none; }
+.ch-name { font-weight: 700; color: #1e293b; }
+.ch-id { font-family: monospace; font-size: 12px; color: #94a3b8; flex: 1; }
+.ch-rel { font-size: 12px; color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 6px; }
+
+/* ===== 户概览（只读派生值） ===== */
+.profile { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; background: linear-gradient(135deg, #fef2f2 0%, #fff7ed 100%); border: 1px solid #fee2e2; border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+.p-k { font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+.p-k small { display: block; font-size: 11px; color: #cbd5e1; }
+.p-v { font-size: 16px; font-weight: 700; color: #1e293b; word-break: break-all; }
+.p-v.money { color: #dc2626; font-size: 18px; }
+.mono { font-family: Consolas, Monaco, "Courier New", monospace; letter-spacing: 0.5px; }
+
+/* ===== 停保不计入汇总 ===== */
+.is-paused td { color: #94a3b8; }
+.is-paused .head-name, .is-paused .cell-money { color: #94a3b8; }
+.is-paused .cell-money b { text-decoration: line-through; }
+.is-paused td:first-child::after { content: ' ⏸'; }
+.paused-note { font-size: 11px; color: #f59e0b; margin-top: 2px; }
+.amt-table tr.is-paused input.amt-input { background: #f8fafc; color: #94a3b8; }
+
+/* 顶层弹窗：盖在 mbModal(z-index:1000) 之上，用于「选择所属保障户」 */
+.modal-top { z-index: 1200; }
+
+@media (max-width: 768px) {
+    .sidebar { width: 100%; height: auto; position: relative; }
+    .main-content { margin-left: 0; padding: 15px; }
+    .search-row, .form-row, .hh-grid { grid-template-columns: 1fr; }
+    .hh-head { flex-wrap: wrap; }
+    .hh-tags { justify-content: flex-start; }
+    .mode-switch { flex-direction: column; }
+    .mode-btn { border-right: 2px solid #ef4444; border-radius: 10px !important; margin-bottom: 6px; }
+}

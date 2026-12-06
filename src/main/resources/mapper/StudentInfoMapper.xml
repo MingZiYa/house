@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.StudentInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.StudentInfo">
+        <id column="id" property="id"/>
+        <result column="id_card" property="idCard"/>
+        <result column="region" property="region"/>
+        <result column="school" property="school"/>
+        <result column="major" property="major"/>
+        <result column="edu_level" property="eduLevel"/>
+        <result column="enroll_year" property="enrollYear"/>
+        <result column="study_length" property="studyLength"/>
+        <result column="study_status" property="studyStatus"/>
+        <result column="graduate_year" property="graduateYear"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="household_name" property="householdName"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="group_name" property="groupName"/>
+        <result column="contact_phone" property="contactPhone"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        c.id, c.id_card, c.region, c.school, c.major, c.edu_level, c.enroll_year, c.study_length,
+        c.study_status, c.graduate_year, c.remark, c.create_time, c.update_time,
+        h.name as household_name, h.household_no, h.group_name, h.phone as contact_phone
+    </sql>
+
+    <sql id="Find_From">
+        FROM student_info c
+        LEFT JOIN household h ON c.id_card = h.id_card
+    </sql>
+
+    <sql id="Find_Where">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.id_card LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.school LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="eduLevel != null and eduLevel != ''">AND c.edu_level = #{eduLevel}</if>
+            <if test="status != null and status != ''">AND c.study_status = #{status}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </sql>
+
+    <!-- 按人模式：每人只取“最新阶段(入学年份最大)”这一行作代表；
+         还在读(含本科毕业转研究生)=在读，彻底不读才=已毕业。展开行看全部阶段 -->
+    <sql id="Where_Person">
+        <where>
+            c.id = (
+                SELECT c2.id FROM student_info c2
+                WHERE c2.id_card = c.id_card
+                ORDER BY FIELD(c2.edu_level, '专科', '本科', '研究生') DESC, c2.enroll_year DESC, c2.id DESC
+                LIMIT 1
+            )
+            <if test="keyword != null and keyword != ''">
+                AND (h.name LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.id_card LIKE CONCAT('%', #{keyword}, '%')
+                 OR c.school LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="eduLevel != null and eduLevel != ''">AND c.edu_level = #{eduLevel}</if>
+            <if test="status != null and status != ''">AND c.study_status = #{status}</if>
+            <if test="group != null and group != ''">AND h.group_name = #{group}</if>
+        </where>
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        WHERE c.id = #{id}
+    </select>
+
+    <select id="listByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        WHERE c.id_card = #{idCard}
+        ORDER BY c.enroll_year DESC, c.id DESC
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Find_Where"/>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        <include refid="Where_Person"/>
+        ORDER BY ${sortColumn} ${sortDir}, c.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+        <include refid="Where_Person"/>
+    </select>
+
+    <select id="summaryByConditions" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(*) AS count,
+               COUNT(*) AS personCount,
+               SUM(CASE WHEN c.study_status = '在读' THEN 1 ELSE 0 END) AS inSchoolCount,
+               SUM(CASE WHEN c.study_status &lt;&gt; '在读' THEN 1 ELSE 0 END) AS graduatedCount
+        <include refid="Find_From"/>
+        <include refid="Where_Person"/>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO student_info (
+            id_card, region, school, major, edu_level, enroll_year, study_length, study_status, graduate_year, remark
+        ) VALUES (
+            #{idCard}, #{region}, #{school}, #{major}, #{eduLevel}, #{enrollYear}, #{studyLength}, #{studyStatus}, #{graduateYear}, #{remark}
+        )
+    </insert>
+
+    <update id="updateById">
+        UPDATE student_info
+        <set>
+            <if test="region != null">region = #{region},</if>
+            <if test="school != null">school = #{school},</if>
+            <if test="major != null">major = #{major},</if>
+            <if test="eduLevel != null">edu_level = #{eduLevel},</if>
+            <if test="enrollYear != null">enroll_year = #{enrollYear},</if>
+            <if test="studyLength != null">study_length = #{studyLength},</if>
+            <if test="studyStatus != null">study_status = #{studyStatus},</if>
+            <if test="graduateYear != null">graduate_year = #{graduateYear},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM student_info WHERE id = #{id}
+    </delete>
+
+    <update id="demoteOtherInSchool">
+        UPDATE student_info
+           SET study_status = '毕业',
+               graduate_year = CASE WHEN enroll_year REGEXP '^[0-9]{4}$'
+                                    THEN CAST(enroll_year AS UNSIGNED) + IFNULL(study_length, 4)
+                                    ELSE graduate_year END
+         WHERE id_card = #{idCard}
+           AND study_status = '在读'
+           AND id &lt;&gt; #{keepId}
+    </update>
+
+    <!-- 在读 + 已到/超过预计毕业年份（学制优先，缺省按学历层次回落：专科3/本科4/研究生3） -->
+    <select id="findGraduateWarnings" resultType="java.util.LinkedHashMap">
+        SELECT t.id, t.idCard, t.name, t.groupName, t.school, t.eduLevel, t.enrollYear,
+               t.studyLength,
+               (t.enrollYearNum + t.studyLength)                  AS expectedGraduateYear,
+               (YEAR(CURDATE()) - (t.enrollYearNum + t.studyLength)) AS overdueYears
+        FROM (
+            SELECT c.id AS id, c.id_card AS idCard, h.name AS name, h.group_name AS groupName,
+                   c.school AS school, c.edu_level AS eduLevel, c.enroll_year AS enrollYear,
+                   CAST(c.enroll_year AS UNSIGNED) AS enrollYearNum,
+                   IFNULL(c.study_length,
+                          CASE c.edu_level
+                            WHEN '专科'   THEN 3
+                            WHEN '本科'   THEN 4
+                            WHEN '研究生' THEN 3
+                            ELSE 4
+                          END) AS studyLength
+            FROM student_info c
+            LEFT JOIN household h ON c.id_card = h.id_card
+            WHERE c.study_status = '在读'
+              AND c.enroll_year REGEXP '^[0-9]{4}$'
+            <include refid="com.hp.house.mapper.HouseholdMapper.ExcludeAbnormalHousehold"/>
+        ) t
+        WHERE t.enrollYearNum + t.studyLength &lt;= YEAR(CURDATE())
+        ORDER BY t.enrollYear
+    </select>
+
+</mapper>

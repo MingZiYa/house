@@ -1,0 +1,509 @@
+<!-- 文件: src/main/resources/static/dibao.html -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>🔴 低保信息管理</title>
+    <link rel="stylesheet" href="/css/common.css?v=1">
+    <link rel="stylesheet" href="/css/dibao.css?v=5">
+    <link rel="stylesheet" href="/css/mobile.css?v=1">
+</head>
+<body>
+<div id="sidebar"></div>
+
+<div class="main-content">
+    <div class="container">
+        <div class="header">
+            <h1>🔴 低保信息管理</h1>
+            <div style="display:flex;gap:10px;">
+                <a href="/" class="btn btn-back">🏠 返回首页</a>
+                <button class="btn" style="background:rgba(255,255,255,0.2);color:white;" onclick="openAddMember()">➕ 新增低保人员</button>
+            </div>
+        </div>
+        <div class="content">
+            <div class="stats-grid">
+                <div class="stat-card" style="background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);">
+                    <div class="stat-value" id="statHouseholds">0</div>
+                    <div class="stat-label">保障户数</div>
+                </div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);">
+                    <div class="stat-value" id="statMembers">0</div>
+                    <div class="stat-label">保障人数</div>
+                </div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">
+                    <div class="stat-value" id="statMonthly">¥0</div>
+                    <div class="stat-label">月保障金总额（成员累计）</div>
+                </div>
+                <div class="stat-card" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);">
+                    <div class="stat-value" id="statAnnual">¥0</div>
+                    <div class="stat-label">年保障金总额（成员累计）</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">🔍 查询低保信息<span class="sub" id="modeDesc"></span></div>
+                <div class="mode-switch">
+                    <button type="button" id="modePersonBtn" class="mode-btn" onclick="switchMode('person')">👤 按人查询</button>
+                    <button type="button" id="modeHouseholdBtn" class="mode-btn active" onclick="switchMode('household')">🏠 按户查询</button>
+                </div>
+                <div class="search-row">
+                    <input type="text" id="keyword" placeholder="🔍 搜索姓名或身份证号">
+                    <select id="searchGroup">
+                        <option value="">🏘️ 全部组别</option>
+                    </select>
+                    <select id="searchCategory">
+                        <option value="">👥 全部保障身份</option>
+                        <option value="整户保">整户保</option>
+                        <option value="单人保">单人保</option>
+                        <option value="低保边缘户">低保边缘户</option>
+                    </select>
+                    <select id="searchStatus">
+                        <option value="">✅ 全部状态</option>
+                        <option value="正常">正常</option>
+                        <option value="停保">停保</option>
+                        <option value="审核中">审核中</option>
+                    </select>
+                    <label class="chk-inline" style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
+                        <input type="checkbox" id="onlyFunded" style="width:16px;height:16px;accent-color:var(--primary);">
+                        💰 只看享受保障金
+                    </label>
+                </div>
+                <div class="toolbar">
+                    <button class="btn btn-primary" onclick="doSearch()">🔍 搜索</button>
+                    <button class="btn btn-secondary" onclick="resetSearch()">🔄 重置</button>
+                    <span style="flex:1;"></span>
+                    <button class="btn btn-secondary" onclick="openImportModal()">📥 导入 Excel</button>
+                    <button class="btn btn-secondary" onclick="exportDibao()">📤 导出 Excel</button>
+                    <button class="btn btn-ghost" onclick="downloadTemplate()">📄 下载模板</button>
+                    <button class="btn btn-ghost" id="btnSyncRoles" onclick="syncDibaoRoles()"
+                            title="扫描所有低保记录，重写 household 的『低保/低边』标签位；只影响 household 表">🔄 手动同步标签</button>
+                </div>
+            </div>
+
+            <div id="householdWrap" class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>序号</th><th>保障户主</th><th>低保类别</th><th>保障身份</th>
+                            <th>成员数</th><th>户月金额</th><th>户年金额</th><th>人均收入</th>
+                            <th>状态</th><th>组别</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="householdBody">
+                        <tr><td colspan="11"><div class="empty-state"><div class="icon">⏳</div><div class="text">加载中…</div></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="personWrap" class="table-wrap" style="display:none;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>序号</th><th>姓名</th><th>身份证号</th><th>手机号</th><th>与户主关系</th>
+                            <th>保障户主</th><th>组别</th><th>个人月金额</th><th>个人年金额</th>
+                            <th>保障身份</th><th>状态</th><th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="personBody">
+                        <tr><td colspan="12"><div class="empty-state"><div class="icon">📭</div><div class="text">暂无数据</div></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="pagination"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ① 户信息弹窗（只有户主行可写） -->
+<div id="hhModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="hhModalTitle">🏠 保障户信息</h3>
+            <button class="modal-close" onclick="closeModal('hhModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <!-- 户概览：全部为同户成员计算得出，只读，不可手工填写 -->
+            <div class="profile">
+                <div class="p-item"><div class="p-k">户主姓名</div><div class="p-v" id="pHeadName">-</div></div>
+                <div class="p-item"><div class="p-k">保障户主身份证</div><div class="p-v mono" id="pHeadIdCard">-</div></div>
+                <div class="p-item"><div class="p-k">户类型</div><div class="p-v" id="pHeadType">-</div></div>
+                <div class="p-item"><div class="p-k">保障人数<small>同户成员数自动计算</small></div><div class="p-v" id="pMemberCount">0 人</div></div>
+                <div class="p-item"><div class="p-k">保障总金额<small>成员月保障金累计</small></div><div class="p-v money" id="pMonthlyTotal">¥0.00</div></div>
+                <div class="p-item"><div class="p-k">年度总金额<small>月累计 × 12</small></div><div class="p-v money" id="pAnnualTotal">¥0.00</div></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">保障户主身份证 *</label>
+                    <input type="text" id="hhHeadIdCard" class="form-input" placeholder="18 位身份证号">
+                    <div class="hint" id="hhHeadHint">新增保障户：填户主本人身份证，保存后即为该户的户主行。</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">户主姓名</label>
+                    <input type="text" id="hhHeadName" class="form-input" readonly placeholder="自动取自居民信息">
+                    <div class="hint">姓名来自居民表，若为空请先在首页录入该居民。</div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">📋 保障身份与状态</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">保障身份 *</label>
+                        <select id="hhCategory" class="form-input" onchange="onCategoryChange()">
+                            <option value="">请选择</option>
+                            <option value="整户保">整户保</option>
+                            <option value="单人保">单人保</option>
+                            <option value="低保边缘户">低保边缘户</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">低保类别</label>
+                        <select id="hhType" class="form-input">
+                            <option value="">请选择</option>
+                            <option value="农村低保">农村低保</option>
+                            <option value="城市低保">城市低保</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">审批日期</label>
+                        <input type="date" id="hhApprovalDate" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">停保日期</label>
+                        <input type="date" id="hhEndDate" class="form-input">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">保障状态</label>
+                    <select id="hhStatus" class="form-input">
+                        <option value="正常">正常</option>
+                        <option value="停保">停保</option>
+                        <option value="审核中">审核中</option>
+                    </select>
+                    <label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:14px;">
+                        <input type="checkbox" id="hhApplyAll" style="width:16px;height:16px;accent-color:#ef4444;">
+                        同时把「保障身份 / 保障状态 / 停保日期」写到全户每一位成员（留空的项不覆盖）
+                    </label>
+                    <div class="hint">这些信息现在只属于户主本人；需要整户统一时请勾选上面这行。</div>
+                </div>
+                <div id="amountTip" class="tip" style="display:none;"></div>
+                <div class="tip" style="background:#f0f9ff;border-left-color:#0284c7;color:#075985;">
+                    💡 户保障金不再在此填写：请在列表「💰 金额明细」里逐个成员录入月保障金，
+                    户金额自动累计、年金额自动 = 月 × 12；保障人数 = 该户成员数，同样自动统计。
+                </div>
+                <div class="form-group">
+                    <label class="form-label">人均收入（元/月）</label>
+                    <input type="number" id="hhIncome" class="form-input" step="0.01" placeholder="0.00">
+                    <div class="hint">保障人数与保障总金额由同户成员自动计算，此处无需填写。</div>
+                </div>
+            </div>
+
+            <div class="section">
+                <div class="section-title">🏦 发放与经办</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">银行账号</label>
+                        <input type="text" id="hhBankAccount" class="form-input" placeholder="户主代发账号">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">开户银行</label>
+                        <input type="text" id="hhBankName" class="form-input">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">发放方式</label>
+                        <select id="hhPaymentMethod" class="form-input">
+                            <option value="银行代发">银行代发</option>
+                            <option value="现金">现金</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">管理部门</label>
+                        <input type="text" id="hhManageDept" class="form-input">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">帮扶责任人</label>
+                        <input type="text" id="hhWorkerName" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">责任人电话</label>
+                        <input type="text" id="hhWorkerPhone" class="form-input">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">家庭住址</label>
+                    <input type="text" id="hhAddress" class="form-input">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">备注（记在户主行）</label>
+                    <textarea id="hhRemark" class="form-input" rows="2"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('hhModal')">取消</button>
+            <button class="btn btn-primary" onclick="saveHousehold()">💾 保存户信息</button>
+        </div>
+    </div>
+</div>
+
+<!-- ② 成员弹窗（人员级） -->
+<div id="mbModal" class="modal">
+    <div class="modal-content narrow">
+        <div class="modal-header">
+            <h3 class="modal-title" id="mbModalTitle">👤 保障成员</h3>
+            <button class="modal-close" onclick="closeModal('mbModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="mbOrigIdCard">
+            <div class="form-group">
+                <label class="form-label">本人身份证 *</label>
+                <input type="text" id="mbIdCard" class="form-input" placeholder="18 位身份证号"
+                       onblur="fetchMbPhone()" onchange="fetchMbPhone()">
+            </div>
+            <div class="form-group">
+                <label class="form-label">姓名（取自居民表）</label>
+                <input type="text" id="mbName" class="form-input" readonly placeholder="输入身份证后自动带出">
+                <div class="hint">姓名不可编辑；若为空，说明居民表还没有该身份证，请先到首页录入居民。</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">手机号码（取自居民表）</label>
+                <input type="text" id="mbPhone" class="form-input" readonly placeholder="输入身份证后自动带出">
+                <div class="hint">此处不可编辑；如需修改手机号，请到首页居民信息中维护。</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">所属保障户</label>
+                <input type="text" id="mbHeadIdCard" class="form-input" placeholder="留空 = 本人任户主" oninput="syncMemberHint()">
+                <div style="display:flex;gap:8px;margin-top:8px;">
+                    <input type="text" id="headSearchName" class="form-input" style="flex:1;"
+                           placeholder="🔍 按户主/成员姓名或身份证查询已有保障户"
+                           onkeydown="if(event.key==='Enter'){event.preventDefault();searchDibaoHeads();}">
+                    <button type="button" class="btn btn-secondary" onclick="searchDibaoHeads()">🔎 查询</button>
+                </div>
+                <div class="hint" id="mbHeadHint">该户户主：未选择（本人任户主）</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">与保障户主关系</label>
+                <select id="mbRelation" class="form-input">
+                    <option value="本人">本人（户主）</option>
+                    <option value="配偶">配偶</option>
+                    <option value="子女">子女</option>
+                    <option value="父母">父母</option>
+                    <option value="兄弟姐妹">兄弟姐妹</option>
+                    <option value="祖父母">祖父母</option>
+                    <option value="外祖父母">外祖父母</option>
+                    <option value="孙子女">孙子女</option>
+                    <option value="其他">其他</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">本人保障身份</label>
+                <select id="mbCategory" class="form-input">
+                    <option value="">未设置（仅本人记录）</option>
+                    <option value="整户保">整户保</option>
+                    <option value="单人保">单人保</option>
+                    <option value="低保边缘户">低保边缘户</option>
+                </select>
+                <div class="hint">保障身份 / 状态 / 停保日期全部按<strong>本人</strong>记录，
+                    不跟随户主、也不影响同户其他人。</div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">本人保障状态</label>
+                    <select id="mbStatus" class="form-input">
+                        <option value="">未设置（仅本人记录）</option>
+                        <option value="正常">正常</option>
+                        <option value="停保">停保</option>
+                        <option value="审核中">审核中</option>
+                    </select>
+                    <div class="hint">只改本人；停保后本人金额不再计入户金额与统计卡。</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">本人停保日期</label>
+                    <input type="date" id="mbEndDate" class="form-input">
+                    <div class="hint">同样为个人级，不跟随户主交接。</div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">保障日期（审批日期）</label>
+                    <input type="month" id="mbApprovalDate" class="form-input">
+                    <div class="hint">本次纳入保障的批准年月（选到月即可）；自成一户时按本人记录并作为该户审批日期。</div>
+                </div>
+                <div class="form-group"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">个人月保障金（元）</label>
+                    <input type="number" id="mbMonthly" class="form-input" step="0.01"
+                           placeholder="单人保/边缘户留空" oninput="calcMbAnnual()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">个人年金额（自动）</label>
+                    <input type="text" id="mbAnnual" class="form-input" readonly placeholder="月 × 12">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">本人备注</label>
+                <textarea id="mbRemark" class="form-input" rows="2"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('mbModal')">取消</button>
+            <button class="btn btn-primary" onclick="saveMember()">💾 保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- ②-b 所属保障户 · 按姓名查询选择弹窗（盖在 mbModal 之上） -->
+<div id="headPickerModal" class="modal modal-top">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">🔎 选择所属保障户</h3>
+            <button class="modal-close" onclick="closeModal('headPickerModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="hint" style="margin-bottom:12px;">按姓名 / 身份证查询已登记的低保保障户，点「选择」即把该户户主身份证写入「所属保障户」。</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>户主姓名</th><th>户主身份证</th><th>组别</th><th>成员数</th><th>保障身份</th><th>状态</th><th>操作</th></tr>
+                    </thead>
+                    <tbody id="headPickerBody">
+                        <tr><td colspan="7"><div class="empty-state"><div class="icon">🔍</div><div class="text">请输入条件后查询</div></div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('headPickerModal')">关闭</button>
+        </div>
+    </div>
+</div>
+
+<!-- ③ 变更户主 -->
+<div id="chModal" class="modal">
+    <div class="modal-content narrow">
+        <div class="modal-header">
+            <h3 class="modal-title">👤 变更保障户主</h3>
+            <button class="modal-close" onclick="closeModal('chModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="tip">
+                当前户主：<b id="chOldShow">-</b><br>
+                变更后，全户归类键与户级信息（金额、人数、账户、责任人等）会一并交接给新户主。
+            </div>
+            <div class="form-label">选择新户主</div>
+            <div id="chMemberList" class="ch-list"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('chModal')">取消</button>
+            <button class="btn btn-primary" onclick="submitChangeHead()">✅ 确认变更</button>
+        </div>
+    </div>
+</div>
+
+<!-- ④ 导入 Excel -->
+<div id="imModal" class="modal">
+    <div class="modal-content narrow">
+        <div class="modal-header">
+            <h3 class="modal-title">📥 导入低保数据</h3>
+            <button class="modal-close" onclick="closeModal('imModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="tip">
+                请先「📄 下载模板」按格式填写。户级信息只需填在<strong>户主行</strong>；
+                身份证列必须保持<strong>文本格式</strong>，否则 18 位会被 Excel 截断。
+            </div>
+            <div class="form-group">
+                <label class="form-label">选择文件（.xlsx / .xls）</label>
+                <input type="file" id="importFile" class="form-input" accept=".xlsx,.xls">
+            </div>
+            <div class="form-group">
+                <label class="form-label">已存在的身份证号</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;margin-right:20px;font-size:14px;">
+                    <input type="radio" name="imMode" value="skip" checked style="width:16px;height:16px;accent-color:#ef4444;">跳过（推荐，不改动已有数据）
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:14px;">
+                    <input type="radio" name="imMode" value="update" style="width:16px;height:16px;accent-color:#ef4444;">覆盖为表内内容
+                </label>
+            </div>
+            <div id="imResult" class="hh-remark" style="display:none;white-space:pre-wrap;line-height:1.7;"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('imModal')">关闭</button>
+            <button class="btn btn-primary" onclick="doImport()">🚀 开始导入</button>
+        </div>
+    </div>
+</div>
+
+<!-- ⑤ 户内保障金明细：金额在这里按成员录入，户金额自动累计 -->
+<div id="amtModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">💰 户内保障金明细 · <span id="amtHeadName">-</span></h3>
+            <button class="modal-close" onclick="closeModal('amtModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="amtHeadIdCard">
+            <div class="tip">
+                为每位成员填写月保障金，<strong>户月金额 = 各成员之和</strong>，年金额自动 = 月 × 12。<br>
+                「单人保 / 低保边缘户」不享受保障金时留空即可，留空按 0 计入合计、不报错。
+            </div>
+            <table class="amt-table">
+                <thead>
+                    <tr><th>成员</th><th>与户主关系</th><th>身份证号</th><th style="width:150px;">月保障金</th><th style="width:120px;">年金额（自动）</th></tr>
+                </thead>
+                <tbody id="amtBody"></tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3">合计（<span id="amtCount">0</span> 人）</td>
+                        <td id="amtMonthly" class="amt-sum">¥0.00</td>
+                        <td id="amtAnnual" class="amt-sum">¥0.00</td>
+                    </tr>
+                </tfoot>
+            </table>
+            <div id="amtResult" class="hh-remark" style="display:none;white-space:pre-wrap;"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('amtModal')">关闭</button>
+            <button class="btn btn-primary" onclick="saveAmounts()">💾 保存并累计</button>
+        </div>
+    </div>
+</div>
+
+<!-- 手动同步标签结果 -->
+<div id="syncResultModal" class="modal">
+    <div class="modal-content" style="max-width:760px;">
+        <div class="modal-header">
+            <h3 class="modal-title">🔄 手动同步低保标签 · 变更 <span id="syncResultCount">0</span> 条</h3>
+            <button class="modal-close" onclick="closeModal('syncResultModal')">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="tip" style="background:#f0f9ff;border-left-color:#0284c7;color:#075985;">
+                💡 只列出「标签实际发生变化」的居民；未变化的不显示。仅影响 <code>household.is_dibao / is_dibian / roles</code>，
+                其他角色标签（特困/高龄/养老等）与所有 <code>dibao_info</code> 数据完全不动。
+            </div>
+            <table class="sub-table">
+                <thead>
+                    <tr><th>姓名</th><th>身份证号</th><th>原低保位</th><th>新低保位</th><th>动作</th></tr>
+                </thead>
+                <tbody id="syncResultBody"></tbody>
+            </table>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-primary" onclick="closeModal('syncResultModal')">✅ 知道了</button>
+        </div>
+    </div>
+</div>
+
+<script src="/js/common.js?v=5"></script>
+<script src="/js/role-tag.js?v=1"></script>
+<script src="/js/dibao.js?v=15"></script>
