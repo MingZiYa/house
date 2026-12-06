@@ -142,7 +142,7 @@ import { useUndoDelete } from '../composables/useUndoDelete'
 
 const TYPES = ['特困集中供养', '特困分散供养']
 const CARE_LEVELS = ['全护理', '半护理', '不护理']
-const STATUSES = ['正常', '停保', '审核中']
+const STATUSES = ['正常', '停保', '审核中', '不符合条件']
 
 const loading = ref(false)
 const rows = ref([])

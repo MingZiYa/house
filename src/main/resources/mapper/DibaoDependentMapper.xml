@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.DibaoDependentMapper">
+
+  <select id="findByHouseholdId" resultType="com.hp.house.entity.DibaoDependent">
+    SELECT * FROM dibao_dependent
+    WHERE household_id = #{householdId}
+    ORDER BY id ASC
+  </select>
+
+  <select id="findById" resultType="com.hp.house.entity.DibaoDependent">
+    SELECT * FROM dibao_dependent WHERE id = #{id}
+  </select>
+
+  <insert id="insert" parameterType="com.hp.house.entity.DibaoDependent"
+          useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO dibao_dependent
+    (household_id, name, id_card, relation, family_info, remark)
+    VALUES
+    (#{householdId}, #{name}, #{idCard}, #{relation}, #{familyInfo}, #{remark})
+  </insert>
+
+  <update id="update" parameterType="com.hp.house.entity.DibaoDependent">
+    UPDATE dibao_dependent
+    <set>
+      <if test="name != null">name = #{name},</if>
+      <if test="idCard != null">id_card = #{idCard},</if>
+      <if test="relation != null">relation = #{relation},</if>
+      <if test="familyInfo != null">family_info = #{familyInfo},</if>
+      <if test="remark != null">remark = #{remark},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <delete id="deleteById">
+    DELETE FROM dibao_dependent WHERE id = #{id}
+  </delete>
+
+  <delete id="deleteByHouseholdId">
+    DELETE FROM dibao_dependent WHERE household_id = #{householdId}
+  </delete>
+
+</mapper>

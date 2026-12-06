@@ -44,12 +44,14 @@
       </div>
     </el-card>
 
-    <!-- 汇总（不受分页影响）-->
+    <!-- 汇总（不受分页影响）-->  
     <el-row :gutter="12" class="mb">
-      <el-col :span="6"><el-card class="stat"><div class="v">{{ summary.householdCount ?? 0 }}</div><div class="l">保障户数</div></el-card></el-col>
-      <el-col :span="6"><el-card class="stat"><div class="v">{{ summary.memberCount ?? 0 }}</div><div class="l">保障人数</div></el-card></el-col>
-      <el-col :span="6"><el-card class="stat"><div class="v">{{ summary.monthlyTotal ?? 0 }}</div><div class="l">月发放合计</div></el-card></el-col>
-      <el-col :span="6"><el-card class="stat"><div class="v warn">{{ summary.pausedHouseholds ?? 0 }}</div><div class="l">停保户数</div></el-card></el-col>
+      <el-col :span="4"><el-card class="stat"><div class="v">{{ summary.householdCount ?? 0 }}</div><div class="l">保障户数</div></el-card></el-col>
+      <el-col :span="4"><el-card class="stat"><div class="v">{{ summary.memberCount ?? 0 }}</div><div class="l">保障人数</div></el-card></el-col>
+      <el-col :span="4"><el-card class="stat"><div class="v">{{ summary.monthlyTotal ?? 0 }}</div><div class="l">月发放合计(元)</div></el-card></el-col>
+      <el-col :span="4"><el-card class="stat"><div class="v warn">{{ summary.pausedHouseholds ?? 0 }}</div><div class="l">停保户数</div></el-card></el-col>
+      <el-col :span="4"><el-card class="stat"><div class="v" style="color:#e6a23c">{{ summary.pendingHouseholds ?? 0 }}</div><div class="l">审核中户</div></el-card></el-col>
+      <el-col :span="4"><el-card class="stat"><div class="v" style="color:#e6a23c">{{ summary.pendingMembers ?? 0 }}</div><div class="l">审核中人</div></el-card></el-col>
     </el-row>
 
     <!-- 按户卡片流（分页单位为「户」）-->
@@ -192,7 +194,7 @@ const isMobile = useIsMobile()
 
 const TYPES = ['农村低保', '城市低保']
 const CATEGORIES = ['整户保', '单人保', '低保边缘户']
-const STATUSES = ['正常', '停保', '审核中']
+const STATUSES = ['正常', '停保', '审核中', '不符合条件']
 const RELATIONS = ['本人', '配偶', '子女', '父母', '兄弟姐妹', '祖父母', '外祖父母', '孙子女', '其他']
 
 const loading = ref(false)

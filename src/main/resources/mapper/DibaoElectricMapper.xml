@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.DibaoElectricMapper">
+
+  <!-- 一户一条，household_id 有 UNIQUE -->
+  <select id="findByHouseholdId" resultType="com.hp.house.entity.DibaoElectric">
+    SELECT * FROM dibao_electric WHERE household_id = #{householdId} LIMIT 1
+  </select>
+
+  <!-- 🆕 批量查（导出用，避免 N+1） -->
+  <select id="findByHouseholdIds" resultType="com.hp.house.entity.DibaoElectric">
+    SELECT * FROM dibao_electric
+    WHERE household_id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">
+      #{id}
+    </foreach>
+  </select>
+
+  <select id="findById" resultType="com.hp.house.entity.DibaoElectric">
+    SELECT * FROM dibao_electric WHERE id = #{id}
+  </select>
+
+  <insert id="insert" parameterType="com.hp.house.entity.DibaoElectric"
+          useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO dibao_electric
+    (household_id, owner_name, owner_id_card, electric_no, remark)
+    VALUES
+    (#{householdId}, #{ownerName}, #{ownerIdCard}, #{electricNo}, #{remark})
+  </insert>
+
+  <update id="update" parameterType="com.hp.house.entity.DibaoElectric">
+    UPDATE dibao_electric
+    <set>
+      <if test="ownerName != null">owner_name = #{ownerName},</if>
+      <if test="ownerIdCard != null">owner_id_card = #{ownerIdCard},</if>
+      <if test="electricNo != null">electric_no = #{electricNo},</if>
+      <if test="remark != null">remark = #{remark},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <delete id="deleteById">
+    DELETE FROM dibao_electric WHERE id = #{id}
+  </delete>
+
+</mapper>

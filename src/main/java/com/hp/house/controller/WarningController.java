@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.*;
+
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,15 +63,18 @@ public class WarningController {
         try {
             if ("death_pending".equals(type)) {
                 Map<String, Object> deathData = businessWarningService.deathDetail();
+                long total = deathData.values().stream()
+                    .filter(v -> v instanceof List).mapToLong(v -> ((List<?>) v).size()).sum();
                 r.put("success", true);
                 r.put("data", deathData);
                 r.put("death", true);
+                r.put("total", total);
             } else {
-                List<Map<String, Object>> list = businessWarningService.detail(type);
+                Map<String, Object> body = businessWarningService.detail(type);
                 r.put("success", true);
-                r.put("data", list);
+                r.putAll(body);
+                List<?> list = (List<?>) body.getOrDefault("data", new ArrayList<>());
                 r.put("total", list.size());
-                r.put("sampled", list.size() >= 200);
             }
         } catch (Exception e) {
             r.put("success", false);

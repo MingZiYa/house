@@ -244,7 +244,7 @@ const candidates = ref([])
 const relations = ref([])
 
 function isDead(s) { return s && (s.includes('死亡') || s.includes('去世') || s.includes('身故')) }
-function isActive(s) { return !s || (!s.includes('停') && !s.includes('注销') && !s.includes('终止')) }
+function isActive(s) { return s === '正常' }
 function isPensionActive(s) { return s && (s.includes('待遇') || s.includes('正常缴费')) }
 
 async function doSearch() {

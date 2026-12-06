@@ -36,9 +36,14 @@ public class DibaoInfoService {
     @Autowired
     private RoleSyncService roleSyncService;   // 统一死亡断言入口（同包，无需 import）
 
-    /** 停保口径：命中即视为不在册（对齐 role-tag.js 的 ROLE_PAUSED） */
-    private static final java.util.Set<String> DIBAO_PAUSED =
-            new java.util.HashSet<>(java.util.Arrays.asList("停保", "暂停"));
+    /**
+     * 低保 active 唯一口径：只有 status="正常" 才算在册/在保/在发，
+     * 审核中、停保、暂停、不符合条件、注销、终止等一律 inactive。
+     * 与全链路（SQL 统计层、前端展示层、其他 Service）完全对齐。
+     */
+    private boolean isDibaoActive(String status) {
+        return status != null && "正常".equals(status.trim());
+    }
 
     /**
      * 单人低保 → household 标签反推同步；返回本次的实际变更（无变化返回 null）。
@@ -52,8 +57,7 @@ public class DibaoInfoService {
         DibaoInfo d = dibaoInfoMapper.findByIdCard(idCard);
         boolean onDibao = false, onDibian = false;
         if (d != null) {
-            String st = d.getDibaoStatus();
-            boolean active = (st == null || !DIBAO_PAUSED.contains(st.trim()));
+            boolean active = isDibaoActive(d.getDibaoStatus());
             if (active && d.getDibaoCategory() != null) {
                 String cat = d.getDibaoCategory();
                 if (cat.contains("边缘")) onDibian = true;

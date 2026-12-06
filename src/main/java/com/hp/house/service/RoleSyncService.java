@@ -22,20 +22,12 @@ public class RoleSyncService {
     private HouseholdMapper householdMapper;
 
     /**
-     * 「不在册」关键词集（contains 判定）：
-     *   停 / 注销 / 终止 / 死亡 / 去世 / 审核 / 空挂
-     * 只要 status 里出现这些关键字之一，就视为 inactive。
+     * 全链路唯一 active 口径：只有 status="正常" 才算在册/在保/在发。
+     * 审核中、停保、暂停、不符合条件、注销、终止、死亡、空挂等一律 inactive。
+     * null 或空字符串视为未设置状态，也一律 inactive（宁严勿松）。
      */
-    private static final String[] PAUSED_KEYWORDS = {"停", "注销", "终止", "死亡", "去世", "审核", "空挂"};
-
     public boolean isActive(String status) {
-        if (status == null) return true;
-        String s = status.trim();
-        if (s.isEmpty()) return true;
-        for (String kw : PAUSED_KEYWORDS) {
-            if (s.contains(kw)) return false;
-        }
-        return true;
+        return status != null && "正常".equals(status.trim());
     }
 
     /**

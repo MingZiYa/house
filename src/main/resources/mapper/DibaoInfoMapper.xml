@@ -178,8 +178,17 @@
         GROUP BY bucket
     </select>
 
-    <!-- 在册判定：纯个人记录，NULL 视为正常（未填不影响发放统计） -->
-    <sql id="Not_Paused">COALESCE(d.dibao_status, '正常') NOT IN ('停保', '暂停')</sql>
+    <!-- 在册判定：只算正常，其他都不算 -->
+    <sql id="Not_Paused">COALESCE(d.dibao_status, '正常') = '正常'</sql>
+
+    <!-- 停保判定：停保 + 暂停 -->
+    <sql id="Is_Paused">COALESCE(d.dibao_status, '') IN ('停保', '暂停')</sql>
+
+    <!-- 审核中判定 -->
+    <sql id="Is_Pending">COALESCE(d.dibao_status, '') = '审核中'</sql>
+
+    <!-- 🆕 不符合条件判定 -->
+    <sql id="Is_Rejected">COALESCE(d.dibao_status, '') = '不符合条件'</sql>
 
     <!-- 低保页面专用：默认全包含，onlyFunded=true 时 Conditions 片段自动排除边缘户 -->
     <select id="summary" resultType="java.util.Map">
@@ -188,8 +197,16 @@
             COUNT(DISTINCT CASE WHEN <include refid="Not_Paused"/> THEN d.id_card END)                   AS memberCount,
             IFNULL(SUM(CASE WHEN <include refid="Not_Paused"/> THEN d.monthly_amount END), 0)             AS monthlyTotal,
             IFNULL(SUM(CASE WHEN <include refid="Not_Paused"/> THEN d.annual_amount  END), 0)             AS annualTotal,
-            COUNT(DISTINCT CASE WHEN NOT (<include refid="Not_Paused"/>) THEN <include refid="Head_Key"/> END) AS pausedHouseholds,
-            COUNT(DISTINCT CASE WHEN NOT (<include refid="Not_Paused"/>) THEN d.id_card END)                    AS pausedMembers,
+
+            COUNT(DISTINCT CASE WHEN <include refid="Is_Paused"/> THEN <include refid="Head_Key"/> END) AS pausedHouseholds,
+            COUNT(DISTINCT CASE WHEN <include refid="Is_Paused"/> THEN d.id_card END)                    AS pausedMembers,
+
+            COUNT(DISTINCT CASE WHEN <include refid="Is_Pending"/> THEN <include refid="Head_Key"/> END) AS pendingHouseholds,
+            COUNT(DISTINCT CASE WHEN <include refid="Is_Pending"/> THEN d.id_card END)                    AS pendingMembers,
+
+            COUNT(DISTINCT CASE WHEN <include refid="Is_Rejected"/> THEN <include refid="Head_Key"/> END) AS rejectedHouseholds,
+            COUNT(DISTINCT CASE WHEN <include refid="Is_Rejected"/> THEN d.id_card END)                    AS rejectedMembers,
+
             SUM(CASE WHEN <include refid="Not_Paused"/> THEN d.monthly_amount END)                      AS activeMonthly,
             COUNT(*)                                                                                    AS totalRows
         FROM dibao_info d
@@ -271,6 +288,15 @@
     <update id="updateHeadKey">
         UPDATE dibao_info SET dibao_head_id_card = #{newHead}
         WHERE dibao_head_id_card = #{oldHead}
+    </update>
+
+    <!-- 🆕 户级审批后：批量更新该户所有审核中成员状态 -->
+    <update id="updateStatusByHeadIdCard">
+        UPDATE dibao_info
+        SET dibao_status = #{newStatus},
+            update_time   = NOW()
+        WHERE dibao_head_id_card = #{headIdCard}
+          AND dibao_status       = #{fromStatus}
     </update>
 
     <delete id="deleteByIdCard">

@@ -60,10 +60,19 @@ public class BusinessWarningService {
         return list;
     }
 
-    public List<Map<String, Object>> detail(String type) {
-        if (type == null) return new ArrayList<>();
-        if (ALLOWED_TYPES.contains(type)) return bizMapper.findDetail(type);
-        return new ArrayList<>();
+    public Map<String, Object> detail(String type) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        if ("death_pending".equals(type)) {
+            result.put("death", true);
+            result.putAll(deathDetail());
+        } else if (ALLOWED_TYPES.contains(type)) {
+            result.put("death", false);
+            result.put("data", bizMapper.findDetail(type));
+        } else {
+            result.put("death", false);
+            result.put("data", new ArrayList<>());
+        }
+        return result;
     }
 
     /** 死亡预警走 DeathWarningMapper，返回总条数 */

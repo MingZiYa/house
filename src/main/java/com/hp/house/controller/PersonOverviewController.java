@@ -135,9 +135,7 @@ public class PersonOverviewController {
         Map<String, Object> dibao = new LinkedHashMap<>();
         DibaoInfo d = dibaoMapper.findByIdCard(card);
         if (d != null) {
-            boolean funded = d.getMonthlyAmount() != null && d.getMonthlyAmount().doubleValue() > 0;
-            boolean notPaused = !"停保".equals(d.getDibaoStatus());
-            dibaoActive = notPaused && funded;
+            dibaoActive = "正常".equals(d.getDibaoStatus());
             dibao.put("exists", true);
             dibao.put("active", dibaoActive);
             dibao.put("category", d.getDibaoCategory());
@@ -160,7 +158,7 @@ public class PersonOverviewController {
         Map<String, Object> tekun = new LinkedHashMap<>();
         TekunInfo t = tekunMapper.findByIdCard(card);
         if (t != null) {
-            tekunActive = !"停保".equals(t.getTekunStatus());
+            tekunActive = "正常".equals(t.getTekunStatus());
             tekun.put("exists", true);
             tekun.put("active", tekunActive);
             tekun.put("tekunType", t.getTekunType());

@@ -13,7 +13,7 @@
     <div class="cards">
       <div v-for="c in cards" :key="c.key"
            class="warn-card" :class="[c.tone, { active: active === c.key, zero: c.count === 0 }]"
-           @click="c.count > 0 && toggle(c.key)">
+           @click="toggle(c.key)">
         <div class="wc-count">{{ c.count }}</div>
         <div class="wc-label">{{ c.label }}</div>
         <div class="wc-desc">{{ c.desc }}</div>

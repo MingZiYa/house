@@ -52,4 +52,9 @@ public interface DibaoInfoMapper {
 
     /** 整组改归类键：oldHead -> newHead */
     int updateHeadKey(@Param("oldHead") String oldHead, @Param("newHead") String newHead);
+
+    /** 🆕 户级审批后：批量更新该户所有审核中成员的 dibao_status */
+    int updateStatusByHeadIdCard(@Param("headIdCard") String headIdCard,
+                                 @Param("newStatus") String newStatus,
+                                 @Param("fromStatus") String fromStatus);
 }

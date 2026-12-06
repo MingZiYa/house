@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.DibaoHouseholdMapper">
+
+  <resultMap id="HouseholdMap" type="com.hp.house.entity.DibaoHousehold">
+    <id     column="household_id"   property="householdId"/>
+    <result column="head_id_card"   property="headIdCard"/>
+    <result column="head_name"      property="headName"/>
+    <result column="dibao_no"       property="dibaoNo"/>
+    <result column="dibao_type"     property="dibaoType"/>
+    <result column="dibao_category" property="dibaoCategory"/>
+    <result column="dibao_status"   property="dibaoStatus"/>
+    <result column="approval_date"  property="approvalDate"/>
+    <result column="end_date"       property="endDate"/>
+    <result column="monthly_amount" property="monthlyAmount"/>
+    <result column="annual_amount"   property="annualAmount"/>
+    <result column="payment_method" property="paymentMethod"/>
+    <result column="bank_account"   property="bankAccount"/>
+    <result column="bank_name"      property="bankName"/>
+    <result column="apply_reason"   property="applyReason"/>
+    <result column="household_size" property="householdSize"/>
+    <result column="per_capita_income" property="perCapitaIncome"/>
+    <result column="address"        property="address"/>
+    <result column="manage_dept"    property="manageDept"/>
+    <result column="worker_name"    property="workerName"/>
+    <result column="worker_phone"   property="workerPhone"/>
+    <result column="remark"         property="remark"/>
+    <result column="create_time"    property="createTime"/>
+    <result column="update_time"    property="updateTime"/>
+    <!-- 派生字段（不入库，listPaged 里动态算） -->
+    <result column="member_count"          property="memberCount"/>
+    <result column="active_member_count"   property="activeMemberCount"/>
+    <result column="member_total_amount"   property="memberTotalAmount"/>
+    <result column="group_name"            property="groupName"/>
+  </resultMap>
+
+  <sql id="BaseColumns">
+    household_id, head_id_card, head_name, dibao_no, dibao_type, dibao_category,
+    dibao_status, approval_date, end_date, monthly_amount, annual_amount,
+    payment_method, bank_account, bank_name, apply_reason, household_size,
+    per_capita_income, address, manage_dept, worker_name, worker_phone,
+    remark, create_time, update_time
+  </sql>
+
+  <!-- 详情/单条查询：也带派生字段（banner 统计用） -->
+  <select id="findByHeadIdCard" resultMap="HouseholdMap">
+    SELECT h.*,
+           (SELECT COUNT(*) FROM dibao_info di
+            WHERE di.dibao_head_id_card = h.head_id_card) AS member_count,
+           (SELECT COUNT(*) FROM dibao_info di2
+            WHERE di2.dibao_head_id_card = h.head_id_card
+              AND di2.dibao_status = '正常'
+              AND (di2.dibao_category IS NULL OR di2.dibao_category NOT LIKE '%边缘%')) AS active_member_count,
+           (SELECT COALESCE(SUM(di3.monthly_amount), 0) FROM dibao_info di3
+            WHERE di3.dibao_head_id_card = h.head_id_card
+              AND di3.dibao_status = '正常') AS member_total_amount,
+           (SELECT hh.group_name FROM household hh
+            WHERE hh.id_card = h.head_id_card) AS group_name
+    FROM dibao_household h
+    WHERE h.head_id_card = #{headIdCard}
+  </select>
+
+  <select id="findById" resultMap="HouseholdMap">
+    SELECT h.*,
+           (SELECT COUNT(*) FROM dibao_info di
+            WHERE di.dibao_head_id_card = h.head_id_card) AS member_count,
+           (SELECT COUNT(*) FROM dibao_info di2
+            WHERE di2.dibao_head_id_card = h.head_id_card
+              AND di2.dibao_status = '正常'
+              AND (di2.dibao_category IS NULL OR di2.dibao_category NOT LIKE '%边缘%')) AS active_member_count,
+           (SELECT COALESCE(SUM(di3.monthly_amount), 0) FROM dibao_info di3
+            WHERE di3.dibao_head_id_card = h.head_id_card
+              AND di3.dibao_status = '正常') AS member_total_amount,
+           (SELECT hh.group_name FROM household hh
+            WHERE hh.id_card = h.head_id_card) AS group_name
+    FROM dibao_household h
+    WHERE h.household_id = #{householdId}
+  </select>
+
+  <!-- 分页查户：带派生字段 member_count / group_name -->
+  <select id="listPaged" resultMap="HouseholdMap">
+    SELECT h.*,
+           (SELECT COUNT(*) FROM dibao_info di
+            WHERE di.dibao_head_id_card = h.head_id_card) AS member_count,
+           (SELECT COUNT(*) FROM dibao_info di2
+            WHERE di2.dibao_head_id_card = h.head_id_card
+              AND di2.dibao_status = '正常'
+              AND (di2.dibao_category IS NULL OR di2.dibao_category NOT LIKE '%边缘%')) AS active_member_count,
+           (SELECT COALESCE(SUM(di3.monthly_amount), 0) FROM dibao_info di3
+            WHERE di3.dibao_head_id_card = h.head_id_card
+              AND di3.dibao_status = '正常') AS member_total_amount,
+           (SELECT hh.group_name FROM household hh
+            WHERE hh.id_card = h.head_id_card) AS group_name
+    FROM dibao_household h
+    <where>
+      <if test="keyword != null and keyword != ''">
+        AND (h.head_name    LIKE CONCAT('%', #{keyword}, '%')
+             OR h.head_id_card LIKE CONCAT('%', #{keyword}, '%')
+             OR h.dibao_no     LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+      <if test="status != null and status != ''">
+        AND h.dibao_status = #{status}
+      </if>
+    </where>
+    ORDER BY h.household_id DESC
+    LIMIT #{offset}, #{size}
+  </select>
+
+  <!-- 导出用：全量，无 LIMIT -->
+  <select id="listAll" resultMap="HouseholdMap">
+    SELECT h.*,
+           (SELECT COUNT(*) FROM dibao_info di
+            WHERE di.dibao_head_id_card = h.head_id_card) AS member_count,
+           (SELECT COUNT(*) FROM dibao_info di2
+            WHERE di2.dibao_head_id_card = h.head_id_card
+              AND di2.dibao_status = '正常'
+              AND (di2.dibao_category IS NULL OR di2.dibao_category NOT LIKE '%边缘%')) AS active_member_count,
+           (SELECT COALESCE(SUM(di3.monthly_amount), 0) FROM dibao_info di3
+            WHERE di3.dibao_head_id_card = h.head_id_card
+              AND di3.dibao_status = '正常') AS member_total_amount,
+           (SELECT hh.group_name FROM household hh
+            WHERE hh.id_card = h.head_id_card) AS group_name
+    FROM dibao_household h
+    <where>
+      <if test="keyword != null and keyword != ''">
+        AND (h.head_name    LIKE CONCAT('%', #{keyword}, '%')
+             OR h.head_id_card LIKE CONCAT('%', #{keyword}, '%')
+             OR h.dibao_no     LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+      <if test="status != null and status != ''">
+        AND h.dibao_status = #{status}
+      </if>
+    </where>
+    ORDER BY h.household_id DESC
+  </select>
+
+  <select id="countPaged" resultType="int">
+    SELECT COUNT(*) FROM dibao_household h
+    <where>
+      <if test="keyword != null and keyword != ''">
+        AND (h.head_name    LIKE CONCAT('%', #{keyword}, '%')
+             OR h.head_id_card LIKE CONCAT('%', #{keyword}, '%')
+             OR h.dibao_no     LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+      <if test="status != null and status != ''">
+        AND h.dibao_status = #{status}
+      </if>
+    </where>
+  </select>
+
+  <insert id="insert" parameterType="com.hp.house.entity.DibaoHousehold"
+          useGeneratedKeys="true" keyProperty="householdId">
+    INSERT INTO dibao_household
+    (head_id_card, head_name, dibao_no, dibao_type, dibao_category, dibao_status,
+     approval_date, end_date, monthly_amount, annual_amount, payment_method,
+     bank_account, bank_name, apply_reason, household_size, per_capita_income,
+     address, manage_dept, worker_name, worker_phone, remark)
+    VALUES
+    (#{headIdCard}, #{headName}, #{dibaoNo}, #{dibaoType}, #{dibaoCategory}, #{dibaoStatus},
+     #{approvalDate}, #{endDate}, #{monthlyAmount}, #{annualAmount}, #{paymentMethod},
+     #{bankAccount}, #{bankName}, #{applyReason}, #{householdSize}, #{perCapitaIncome},
+     #{address}, #{manageDept}, #{workerName}, #{workerPhone}, #{remark})
+  </insert>
+
+  <update id="update" parameterType="com.hp.house.entity.DibaoHousehold">
+    UPDATE dibao_household
+    <set>
+      <if test="headName != null">head_name = #{headName},</if>
+      <if test="dibaoNo != null">dibao_no = #{dibaoNo},</if>
+      <if test="dibaoType != null">dibao_type = #{dibaoType},</if>
+      <if test="dibaoCategory != null">dibao_category = #{dibaoCategory},</if>
+      <if test="dibaoStatus != null">dibao_status = #{dibaoStatus},</if>
+      <if test="approvalDate != null">approval_date = #{approvalDate},</if>
+      <if test="endDate != null">end_date = #{endDate},</if>
+      <if test="monthlyAmount != null">monthly_amount = #{monthlyAmount},</if>
+      <if test="annualAmount != null">annual_amount = #{annualAmount},</if>
+      <if test="paymentMethod != null">payment_method = #{paymentMethod},</if>
+      <if test="bankAccount != null">bank_account = #{bankAccount},</if>
+      <if test="bankName != null">bank_name = #{bankName},</if>
+      <if test="applyReason != null">apply_reason = #{applyReason},</if>
+      <if test="householdSize != null">household_size = #{householdSize},</if>
+      <if test="perCapitaIncome != null">per_capita_income = #{perCapitaIncome},</if>
+      <if test="address != null">address = #{address},</if>
+      <if test="manageDept != null">manage_dept = #{manageDept},</if>
+      <if test="workerName != null">worker_name = #{workerName},</if>
+      <if test="workerPhone != null">worker_phone = #{workerPhone},</if>
+      <if test="remark != null">remark = #{remark},</if>
+    </set>
+    WHERE household_id = #{householdId}
+  </update>
+
+  <delete id="deleteById">
+    DELETE FROM dibao_household WHERE household_id = #{householdId}
+  </delete>
+
+</mapper>

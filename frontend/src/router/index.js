@@ -36,7 +36,9 @@ const routes = [
       { path: 'social-analysis', name: 'socialAnalysis', component: () => import('../views/SocialAnalysisView.vue'), meta: { module: 'socialAnalysis', title: '救助统计', subtitle: '特困/低保/脱贫/高龄/养老/重残/两项补贴/就业/大学生', theme: { primary: '#be185d', dark: '#9d174d', rgb: '190,24,93' } } },
       { path: 'distribution-analysis', name: 'distributionAnalysis', component: () => import('../views/DistributionAnalysisView.vue'), meta: { module: 'distributionAnalysis', title: '救助分布', subtitle: '按组别展示各救助类型覆盖 · ECharts 柱状对比', theme: { primary: '#059669', dark: '#047857', rgb: '5,150,105' } } },
       { path: 'help', name: 'help', component: () => import('../views/HelpCenterView.vue'), meta: { module: 'help', title: '帮助中心', subtitle: '功能说明 · 按钮用途 · 操作逻辑', theme: { primary: '#667eea', dark: '#4c51bf', rgb: '102,126,234' } } },
-      { path: 'proof', name: 'Proof', component: () => import('../views/ProofView.vue'), meta: { title: '证明开具', icon: 'Document', theme: { primary: '#667eea', dark: '#4c51bf', rgb: '102,126,234' } } }
+      { path: 'proof', name: 'Proof', component: () => import('../views/ProofView.vue'), meta: { title: '证明开具', icon: 'Document', theme: { primary: '#667eea', dark: '#4c51bf', rgb: '102,126,234' } } },
+      // 低保户级详情（新页面）
+        { path: 'dibao-detail', name: 'dibaoDetail', component: () => import('../views/DibaoDetail.vue'), meta: { module: 'dibao', title: '低保户详情', subtitle: '按户管理 · 申请理由 · 抚养人 · 电费号', theme: { primary: '#ef4444', dark: '#dc2626', rgb: '239,68,68' } } },
     ]
   }
 ]
