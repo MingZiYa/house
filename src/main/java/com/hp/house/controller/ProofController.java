@@ -69,45 +69,6 @@ public class ProofController {
         return res;
     }
 
-    /** 生成 Content-Disposition：inline + RFC 5987 编码的 UTF-8 文件名 */
-    private static HttpHeaders pdfHeaders(String fileName, byte[] pdf) {
-        String encoded = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_PDF);
-        // inline = 浏览器内嵌打开；filename* = UTF-8 编码（RFC 5987），所有现代浏览器都支持
-        headers.set("Content-Disposition", "inline; filename=\"proof.pdf\"; filename*=UTF-8''" + encoded);
-        headers.setContentLength(pdf.length);
-        return headers;
-    }
-
-    /** 已保存记录 → 后端生成 PDF，浏览器直接在新标签页打开（用户用 PDF 阅读器打印） */
-    @GetMapping("/{id}/pdf")
-    public ResponseEntity<byte[]> getPdf(@PathVariable Long id) {
-        ProofRecord r = proofService.getById(id);
-        if (r == null) return ResponseEntity.notFound().build();
-        byte[] pdf = proofService.buildPdf(r);
-        String name = r.getPersonName() == null ? "证明" : r.getPersonName();
-        String title = ProofService.TYPES.getOrDefault(r.getProofType(), r.getProofType());
-        String fileName = name + "-" + title + ".pdf";
-        return ResponseEntity.ok().headers(pdfHeaders(fileName, pdf)).body(pdf);
-    }
-
-    /** 编辑态未保存 → 前端传表单数据 → 后端实时生成 PDF 预览 */
-    @PostMapping("/pdf-preview")
-    public ResponseEntity<byte[]> previewPdf(@RequestBody Map<String, String> body) {
-        String type = body.getOrDefault("proofType", "");
-        String content = body.getOrDefault("content", "");
-        String unit = body.getOrDefault("unit", "");
-        String issueDate = body.getOrDefault("issueDate",
-            LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy年MM月dd日")));
-        String styleJson = body.getOrDefault("styleJson", ProofService.DEFAULT_STYLE_JSON);
-
-        byte[] pdf = proofService.buildPdfDynamic(type, null, content, unit, issueDate, styleJson);
-        String title = ProofService.TYPES.getOrDefault(type, type.isEmpty() ? "证明" : type);
-        String fileName = title + "-预览.pdf";
-        return ResponseEntity.ok().headers(pdfHeaders(fileName, pdf)).body(pdf);
-    }
-
     /** 新建证明 */
     @PostMapping("/save")
     public Map<String, Object> save(@RequestBody Map<String, String> body) {

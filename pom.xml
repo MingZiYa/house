@@ -110,11 +110,11 @@
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
 
-        <!-- openhtmltopdf：现代 HTML→PDF 引擎（Flying Saucer 的继任者），基于 Apache PDFBox，中文字体友好 -->
+        <!-- poi-tl：Word 模板引擎，基于 Apache POI，{{xxx}} 占位符渲染 docx -->
         <dependency>
-            <groupId>com.openhtmltopdf</groupId>
-            <artifactId>openhtmltopdf-pdfbox</artifactId>
-            <version>1.0.10</version>
+            <groupId>com.deepoove</groupId>
+            <artifactId>poi-tl</artifactId>
+            <version>1.12.2</version>
         </dependency>
     </dependencies>
 

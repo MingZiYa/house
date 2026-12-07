@@ -90,14 +90,16 @@
           <template #default="{ row }">{{ row.endDate || '—' }}</template>
         </el-table-column>
         <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
             <el-button v-if="row.gaolingStatus === '办理中'" link type="success"
-                       @click="quickChangeStatus(row, '正常')">▶ 发放</el-button>
+                       @click="quickChangeStatus(row, '正常')">发放</el-button>
             <el-button v-else-if="row.gaolingStatus === '正常'" link type="warning"
-                       @click="quickChangeStatus(row, '停发')">⏸ 停发</el-button>
+                       @click="quickChangeStatus(row, '停发')">停发</el-button>
             <el-button v-else link type="primary"
-                       @click="quickChangeStatus(row, '正常')">▶ 恢复</el-button>
+                       @click="quickChangeStatus(row, '正常')">恢复</el-button>
+            <el-button link type="primary" @click="onPreviewApplication(row)">预览</el-button>
+            <el-button link type="info" @click="onDownloadApplication(row)">申领表</el-button>
             <el-button link type="primary" v-perm="'biz:edit'" @click="openEdit(row)">编辑</el-button>
             <el-button link type="danger" v-perm="'biz:del'" @click="del(row)">删除</el-button>
           </template>
@@ -159,6 +161,26 @@
           </el-form-item></el-col>
           <el-col :span="12"><el-form-item label="银行账号"><el-input v-model="form.bankAccount" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="开户银行"><el-input v-model="form.bankName" /></el-form-item></el-col>
+          <el-col v-if="familyCandidates.length" :span="24">
+            <el-form-item label="家庭成员联系人" :for="false">
+              <el-select
+                v-if="form.idCard"
+                v-model="familyPickKey"
+                placeholder="同户亲属（自动匹配）"
+                clearable filterable allow-create
+                default-first-option style="width:100%"
+                @change="pickFamily">
+                <el-option
+                  v-for="m in familyCandidates"
+                  :key="m.idCard || m.name"
+                  :label="`${m.name}（${m.relation || '关系未填'}）${m.group ? ' · ' + m.group : ''}${m.age ? ' · ' + m.age + '岁' : ''}${m._src ? ' · ' + m._src : ''}`"
+                  :value="m.name" />
+              </el-select>
+              <div class="field-tip">同户共 {{ familyCandidates.length }} 人，下拉可直接选，也可手动填写</div>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12"><el-form-item label="成员姓名"><el-input v-model="form.familyMemberName" placeholder="申领表联系人" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="与申请人关系"><el-input v-model="form.familyMemberRelation" placeholder="如：儿子 / 女儿 / 配偶" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="健康状况"><el-input v-model="form.healthStatus" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="居住状况"><el-input v-model="form.livingStatus" /></el-form-item></el-col>
           <el-col :span="24"><el-form-item label="家庭住址"><el-input v-model="form.address" /></el-form-item></el-col>
@@ -193,16 +215,36 @@
       <template #footer><el-button type="primary" @click="tierVisible = false">知道了</el-button></template>
     </el-dialog>
     <ImportResultDialog v-model:visible="importDialog" :result="importResult" @reload="reload" />
+
+    <!-- 申领表预览弹窗：后端 buildApplicationData 返回的 JSON 直接拼 -->
+    <el-dialog v-model="previewVisible" :title="`申领表预览 · ${previewRow?.name || ''}`" width="960px" top="5vh" class="preview-dialog">
+      <div v-if="previewLoading" class="preview-loading">
+        <el-icon class="is-loading" :size="28"><Loading /></el-icon>
+        <span>正在生成并渲染申领表...</span>
+      </div>
+      <div v-else-if="previewError" class="preview-error">
+        <el-icon :size="28" color="#dc2626"><WarningFilled /></el-icon>
+        <div>{{ previewError }}</div>
+      </div>
+      <div v-else ref="docRef" class="preview-docx"></div>
+      <template #footer>
+        <el-button @click="previewVisible = false">关闭</el-button>
+        <el-button type="primary" @click="onDownloadApplication(previewRow)">📄 下载 Word</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Loading, WarningFilled } from '@element-plus/icons-vue'
 import * as api from '../api/gaoling'
 import { getOptions } from '../api/household'
 import { download } from '../api/http'
+import { getToken } from '../utils/token'
+import { renderAsync } from 'docx-preview'
 import { useDebounceFn } from '../composables/useDebounce'
 import KwBanner from '../components/KwBanner.vue'
 import IdCardInput from '../components/IdCardInput.vue'
@@ -242,13 +284,40 @@ const blank = () => ({
   monthlyAmount: 80,
   paymentCycle: '按月', approvalDate: '', endDate: '',
   bankAccount: '', bankName: '', accountType: '',
-  healthStatus: '', livingStatus: '', address: '', remark: ''
+  healthStatus: '', livingStatus: '', address: '', remark: '',
+  familyMemberName: '', familyMemberRelation: '', familyMemberIdCard: ''
 })
 const form = reactive(blank())
 
 // ---- 银行账户联动：从金融表按身份证拉账号列表 ----
 const finAccounts = ref([])
 const selectedAccountId = ref(null)   // 选中的账号（用 bankAccount 做主键）
+
+// ---- 家庭成员候选（同户其他成员） ----
+const familyCandidates = ref([])
+const familyPickKey = ref('')  // 下拉选中的 key（按姓名）
+async function loadFamilyCandidates(idCard) {
+  if (!idCard || idCard.length < 15) { familyCandidates.value = []; return }
+  try {
+    familyCandidates.value = (await api.getFamilyCandidates(idCard)) || []
+    // 如果表单里没存过 familyMemberName，自动选第一个（体验更顺）
+    if (!form.familyMemberName && familyCandidates.value.length) {
+      const first = familyCandidates.value[0]
+      form.familyMemberName = first.name
+      form.familyMemberRelation = first.relation
+      form.familyMemberIdCard = first.idCard || ''
+      familyPickKey.value = first.name
+    }
+  } catch { familyCandidates.value = [] }
+}
+function pickFamily(name) {
+  const hit = familyCandidates.value.find(m => m.name === name)
+  if (hit) {
+    form.familyMemberName = hit.name
+    form.familyMemberRelation = hit.relation
+    form.familyMemberIdCard = hit.idCard || ''
+  }
+}
 
 // 金融表里 account_type（存折/银行卡/社保卡）和 card_type（借记卡/信用卡/存折）是两个语义重叠的列，
 // 直接拼会出现"银行卡 · 借记卡"这种废话，所以同名或一空一有时只留一个。
@@ -311,6 +380,7 @@ function onIdCardInput() {
     form.age = age
   }
   loadFinAccounts(form.idCard)
+  loadFamilyCandidates(form.idCard)
 }
 watch(() => form.idCard, onIdCardInput)
 
@@ -358,6 +428,7 @@ function openEdit(row) {
   selectedAccountId.value = row.bankAccount || null
   formVisible.value = true
   loadFinAccounts(row.idCard)
+  loadFamilyCandidates(row.idCard)
 }
 
 function maskAcct(s) {
@@ -409,8 +480,68 @@ async function quickChangeStatus(row, target) {
   } catch { /* 拦截器已提示 */ }
 }
 
+// 弹窗关闭时清理渲染内容，避免下次打开残留
+const previewVisible = ref(false)
+const previewLoading = ref(false)
+const previewError = ref('')
+const previewRow = ref(null)
+const docRef = ref(null)
+watch(previewVisible, v => {
+  if (!v && docRef.value) docRef.value.innerHTML = ''
+})
+
+async function onPreviewApplication(row) {
+  previewRow.value = row
+  previewVisible.value = true
+  previewLoading.value = true
+  previewError.value = ''
+  if (docRef.value) docRef.value.innerHTML = ''
+  try {
+    const resp = await fetch('/api/gaoling/' + row.idCard + '/application', {
+      headers: getToken() ? { Authorization: 'Bearer ' + getToken() } : {}
+    })
+    // 先看 mime：如果是 application/json 说明后端返回了错误信息
+    const ct = resp.headers.get('content-type') || ''
+    if (!resp.ok) {
+      let msg = '生成申领表失败（' + resp.status + '）'
+      if (ct.includes('application/json')) {
+        try { msg = (await resp.json()).message || msg } catch {}
+      }
+      throw new Error(msg)
+    }
+    if (ct.includes('application/json') || ct.includes('text')) {
+      const body = await resp.text()
+      let msg = body
+      try { msg = JSON.parse(body).message || msg } catch {}
+      throw new Error('后端返回异常：' + msg)
+    }
+    const blob = await resp.blob()
+    // 等 previewLoading 变 false 后 docRef 的 div 才会挂上来
+    previewLoading.value = false
+    for (let i = 0; i < 10 && !docRef.value; i++) await nextTick()
+    if (!docRef.value) throw new Error('弹窗渲染异常，请重试')
+    try {
+      await renderAsync(blob, docRef.value, null, {
+        className: 'docx-wrap',
+        inWrapper: true,
+        ignoreWidth: false,
+        ignoreHeight: false,
+        ignoreFonts: false,
+        breakPages: true,
+        trimXmlDeclaration: true
+      })
+    } catch (renderErr) {
+      throw new Error('Word 渲染失败：模板可能有问题。详情：' + (renderErr.message || renderErr))
+    }
+  } catch (e) {
+    previewError.value = e.message || '渲染失败'
+  } finally {
+    previewLoading.value = false
+  }
+}
 function onExport() { download('/api/gaoling/export', { keyword: query.keyword, category: query.category, status: query.status, group: query.group }) }
 function onTemplate() { download('/api/gaoling/template') }
+function onDownloadApplication(row) { download('/api/gaoling/' + row.idCard + '/application') }
 async function doImport({ file }) {
   const fd = new FormData(); fd.append('file', file)
   const res = await api.importGaoling(fd)
@@ -439,7 +570,8 @@ async function gotoFixTier(row) {
 const route = useRoute()
 const router = useRouter()
 const activeKw = ref('')
-const importDialog = ref(false), importResult = ref(null)
+const importDialog = ref(false)
+const importResult = ref(null)
 function applyKw() {
   if (route.path !== '/gaoling') return
   const kw = route.query.kw ? String(route.query.kw) : ''
@@ -467,4 +599,26 @@ watch(() => route.query.kw, applyKw)
 .mb { margin-bottom: 12px; } .pager { margin-top: 12px; justify-content: flex-end; }
 .center-table :deep(.el-table__cell) { text-align: center; }
 .warn-card { background: #fef3c7; }
+
+/* docx-preview 渲染容器 */
+.preview-loading, .preview-error {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 40px 0; gap: 12px; color: #64748b; font-size: 14px;
+}
+.preview-error { color: #dc2626; }
+.preview-docx {
+  height: 72vh; overflow-y: auto;
+  background: repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 10px, #f1f5f9 10px, #f1f5f9 20px);
+  padding: 24px 0; border-radius: 8px;
+}
+.preview-docx :deep(.docx-wrap) {
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
+  padding: 60px 72px; border-radius: 2px;
+  margin: 0 auto; width: 740px; max-width: 90%;
+  min-height: 1000px;
+  font-family: 'SimSun', '宋体', serif;
+  color: #1a1a1a;
+  line-height: 1.8;
+}
 </style>

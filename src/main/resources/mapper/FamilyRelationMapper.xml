@@ -7,11 +7,13 @@
         SELECT r.id, r.a_id_card AS aIdCard, r.b_id_card AS bIdCard, r.rel, r.remark,
                ha.name AS aName, hb.name AS bName,
                ha.gender AS aGender, hb.gender AS bGender,
+               ha.death_date AS aDeathDate, hb.death_date AS bDeathDate,
                CASE WHEN ha.id_card IS NULL THEN NULL
                     WHEN TRIM(COALESCE(ha.status,'')) = '' THEN '正常' ELSE ha.status END AS aStatus,
                CASE WHEN hb.id_card IS NULL THEN NULL
                     WHEN TRIM(COALESCE(hb.status,'')) = '' THEN '正常' ELSE hb.status END AS bStatus,
                ha.household_no AS aHouseholdNo, hb.household_no AS bHouseholdNo,
+               ha.group_name AS aGroup, hb.group_name AS bGroup,
                hs.household_no AS selfHouseholdNo
         FROM family_relation r
         LEFT JOIN household ha ON ha.id_card = r.a_id_card
@@ -26,12 +28,35 @@
                ha.name AS aName, hb.name AS bName,
                ha.gender AS aGender, hb.gender AS bGender,
                ha.status AS aStatus, hb.status AS bStatus,
-               ha.household_no AS aHouseholdNo, hb.household_no AS bHouseholdNo
+               ha.household_no AS aHouseholdNo, hb.household_no AS bHouseholdNo,
+               ha.group_name AS aGroup, hb.group_name AS bGroup
         FROM family_relation r
         LEFT JOIN household ha ON ha.id_card = r.a_id_card
         LEFT JOIN household hb ON hb.id_card = r.b_id_card
         WHERE ha.household_no = #{householdNo} OR hb.household_no = #{householdNo}
         ORDER BY r.id DESC
+    </select>
+
+    <!-- 查某人作为父母的所有子女（双向）：返回 {childId, childRel, childGender} -->
+    <select id="findChildrenOf" resultType="java.util.LinkedHashMap">
+        SELECT
+            CASE
+                WHEN r.a_id_card = #{parent} THEN r.b_id_card
+                ELSE r.a_id_card
+            END AS childId,
+            CASE
+                WHEN r.a_id_card = #{parent} THEN r.rel
+                ELSE CASE r.rel WHEN '父' THEN '子' WHEN '母' THEN '女' ELSE r.rel END
+            END AS childRel,
+            CASE
+                WHEN r.a_id_card = #{parent} THEN hb.gender
+                ELSE ha.gender
+            END AS childGender
+        FROM family_relation r
+        LEFT JOIN household ha ON ha.id_card = r.a_id_card
+        LEFT JOIN household hb ON hb.id_card = r.b_id_card
+        WHERE (r.a_id_card = #{parent} AND r.rel IN ('子', '女'))
+           OR (r.b_id_card = #{parent} AND r.rel IN ('父', '母'))
     </select>
 
     <select id="countPair" resultType="int">
@@ -52,5 +77,31 @@
     <delete id="deleteById">
         DELETE FROM family_relation WHERE id = #{id}
     </delete>
+
+    <!-- 修复用：删除所有自动推导的兄弟姐妹关系 -->
+    <delete id="deleteAutoDerivedSiblings">
+        DELETE FROM family_relation
+        WHERE remark = '自动推导兄弟姐妹'
+          AND rel IN ('哥', '姐', '弟', '妹')
+    </delete>
+
+    <!-- 修复用：查全部父母→子女关系（方向归一化：parentId, childId, rel） -->
+    <select id="findAllParentChildRelations" resultType="java.util.LinkedHashMap">
+        SELECT
+            CASE
+                WHEN rel IN ('子', '女') THEN a_id_card
+                ELSE b_id_card
+            END AS parentId,
+            CASE
+                WHEN rel IN ('子', '女') THEN b_id_card
+                ELSE a_id_card
+            END AS childId,
+            CASE
+                WHEN rel IN ('子', '女') THEN rel
+                ELSE CASE rel WHEN '父' THEN '子' WHEN '母' THEN '女' ELSE rel END
+            END AS rel
+        FROM family_relation
+        WHERE rel IN ('子', '女', '父', '母')
+    </select>
 
 </mapper>

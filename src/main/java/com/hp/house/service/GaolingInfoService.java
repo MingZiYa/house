@@ -30,6 +30,7 @@ public class GaolingInfoService {
     @Autowired private RoleSyncService roleSyncService;
     @Autowired private com.hp.house.mapper.HouseholdMapper householdMapper;
     @Autowired private com.hp.house.mapper.FinancialInfoMapper financialInfoMapper;
+    @Autowired private com.hp.house.mapper.FamilyRelationMapper familyRelationMapper;
 
     /** 高龄标签仅在"正常"发放状态下挂载；"办理中"/"停发"都摘标 */
     private boolean isGaolingActive(String status) {
@@ -91,6 +92,17 @@ public class GaolingInfoService {
         return financialInfoMapper.findByIdCard(idCard);
     }
 
+    /** 按身份证取户籍档案（family-candidates 接口用） */
+    public Household findHouseholdByIdCard(String idCard) {
+        return householdMapper.findByIdCard(idCard);
+    }
+
+    /** 按户号取整户成员（family-candidates 接口用） */
+    public java.util.List<Household> findHouseholdByNo(String householdNo) {
+        if (householdNo == null || householdNo.isBlank()) return java.util.Collections.emptyList();
+        return householdMapper.findByHouseholdNo(householdNo);
+    }
+
     public GaolingInfo findByIdCard(String idCard) {
         return gaolingInfoMapper.findByIdCard(idCard);
     }
@@ -139,6 +151,183 @@ public class GaolingInfoService {
         }
     }
 
+    // ========== 高龄补贴申领表 Word 填充 ==========
+
+    /**
+     * 组装高龄补贴申领表 docx 模板需要的所有字段。
+     * 返回 Map 对应模板里的 {{xxx}} 占位符：
+     *   name, gender, birthYear, birthMonth, birthDay,
+     *   groupName, bankAccount, address, phone,
+     *   familyName, familyRelation  （单个家庭成员：同户排除本人后取第一位非户主）
+     */
+    public Map<String, Object> buildApplicationData(String idCard) {
+        Map<String, Object> data = new HashMap<>();
+        GaolingInfo g = gaolingInfoMapper.findByIdCard(idCard);
+        if (g == null) {
+            throw new IllegalArgumentException("未找到该高龄补贴记录：" + idCard);
+        }
+        // 户籍档案（兜底 gender / fullAddress）
+        Household hh = householdMapper.findByIdCard(idCard);
+
+        // ---- 基础字段 ----
+        data.put("name", nvl(g.getHouseholdName()));
+        // gender：户籍档案优先，兜底身份证推算
+        String gender = (hh != null && hh.getGender() != null && !hh.getGender().isBlank())
+                ? hh.getGender() : sexOfIdCard(idCard);
+        data.put("gender", gender);
+
+        // 出生年月日拆分
+        LocalDate bd = g.getBirthDate();
+        if (bd == null) bd = birthOfIdCard(idCard);
+        if (bd != null) {
+            data.put("birthYear", String.valueOf(bd.getYear()));
+            data.put("birthMonth", String.format("%02d", bd.getMonthValue()));
+            data.put("birthDay", String.format("%02d", bd.getDayOfMonth()));
+        } else {
+            data.put("birthYear", ""); data.put("birthMonth", ""); data.put("birthDay", "");
+        }
+
+        data.put("groupName", nvl(g.getGroupName()));
+        data.put("bankAccount", nvl(g.getBankAccount()));
+        data.put("bankName", nvl(g.getBankName()));
+
+        // 住址：高龄表已有值优先，否则兜底户籍档案的 fullAddress
+        String addr = nvl(g.getAddress());
+        if (addr.isEmpty() && hh != null) addr = nvl(hh.getFullAddress());
+        data.put("address", addr);
+
+        // ---- 家庭成员联系人 ----
+        // 1) 优先用高龄表上已保存的值（经办人手动选过的）
+        String familyName = nvl(g.getFamilyMemberName());
+        String familyRelation = nvl(g.getFamilyMemberRelation());
+        // 2) 自动匹配：同户 → family_relation 跨户亲属
+        if (familyName.isEmpty()) {
+            String[] picked = autoPickFamily(idCard, g);
+            familyName = picked[0];
+            familyRelation = picked[1];
+        }
+        data.put("familyName", familyName);
+        data.put("familyRelation", familyRelation);
+
+        // 电话：申请人高龄表 → 申请人户籍档案 → 联系人（按身份证精确查）
+        String phone = nvl(g.getContactPhone());
+        if (phone.isEmpty() && hh != null) phone = nvl(hh.getPhone());
+        if (phone.isEmpty()) {
+            // 优先用已存的联系人身份证（精确），没有再按姓名模糊搜
+            String contactId = nvl(g.getFamilyMemberIdCard());
+            if (!contactId.isEmpty()) {
+                Household contact = householdMapper.findByIdCard(contactId);
+                if (contact != null) phone = nvl(contact.getPhone());
+            }
+            if (phone.isEmpty() && !familyName.isEmpty()) {
+                Household contact = householdMapper.findByNameOrIdCard(familyName)
+                        .stream().filter(c -> c.getPhone() != null && !c.getPhone().isBlank())
+                        .findFirst().orElse(null);
+                if (contact != null) phone = contact.getPhone().trim();
+            }
+        }
+        data.put("phone", phone);
+
+        // ---- 审批日期拆分（没填就用今天） ----
+        LocalDate ad = g.getApprovalDate() != null ? g.getApprovalDate() : LocalDate.now();
+        data.put("approvalYear", String.valueOf(ad.getYear()));
+        data.put("approvalMonth", String.format("%02d", ad.getMonthValue()));
+        data.put("approvalDay", String.format("%02d", ad.getDayOfMonth()));
+
+        return data;
+    }
+
+    /**
+     * 自动挑选一个家庭成员联系人。
+     * 优先级：①同户其他成员 → ②同村组直系亲属（户口不在同户但有关系的）
+     * @return String[0]=姓名, String[1]=与申请人关系；都找不到则返回 {"", ""}
+     */
+    private String[] autoPickFamily(String idCard, GaolingInfo g) {
+        // ① 同户号其他成员（排除死亡的）
+        String householdNo = g.getHouseholdNo();
+        if (householdNo != null && !householdNo.isBlank()) {
+            List<Household> members = householdMapper.findByHouseholdNo(householdNo);
+            for (Household m : members) {
+                if (idCard.equals(m.getIdCard())) continue;
+                if (m.getName() == null || m.getName().isBlank()) continue;
+                if (isDead(m.getDeathDate(), m.getStatus())) continue;
+                return new String[]{m.getName(), nvl(m.getRelation())};
+            }
+        }
+        // ② family_relation 表：跨户亲属（双向匹配，排除死亡）
+        List<Map<String, Object>> rels = familyRelationMapper.findByCard(idCard);
+        for (Map<String, Object> r : rels) {
+            boolean isASelf = idCard.equals(r.get("aIdCard"));
+            String otherName = isASelf ? (String) r.get("bName") : (String) r.get("aName");
+            if (otherName == null || otherName.isBlank()) continue;
+            // 取另一方的死亡指标
+            Object deathDate = isASelf ? r.get("bDeathDate") : r.get("aDeathDate");
+            String status = nvl(isASelf ? (String) r.get("bStatus") : (String) r.get("aStatus"));
+            if (isDead(deathDate, status)) continue;
+            // 关键：本人是 A 侧直接用 rel，本人是 B 侧要 reverseOf 反转
+            String rawRel = nvl((String) r.get("rel"));
+            String rel;
+            if (isASelf) {
+                rel = rawRel;  // B 是 A(本人) 的 rawRel
+            } else {
+                rel = com.hp.house.service.FamilyRelationService.reverseOf(
+                        rawRel,
+                        nvl((String) r.get("aGender")),
+                        (String) r.get("aIdCard")
+                );
+            }
+            return new String[]{otherName, rel};
+        }
+        return new String[]{"", ""};
+    }
+
+    /** family-candidates 接口用：查 family_relation 表的跨户亲属列表（排除死亡 + 关系反转） */
+    public java.util.List<java.util.Map<String, String>> findFamilyRelatives(String idCard) {
+        java.util.List<java.util.Map<String, String>> out = new java.util.ArrayList<>();
+        if (idCard == null || idCard.length() < 15) return out;
+        List<Map<String, Object>> rels = familyRelationMapper.findByCard(idCard);
+        for (Map<String, Object> r : rels) {
+            boolean isASelf = idCard.equals(r.get("aIdCard"));
+            String otherId = isASelf ? (String) r.get("bIdCard") : (String) r.get("aIdCard");
+            String otherName = isASelf ? (String) r.get("bName") : (String) r.get("aName");
+            if (otherName == null || otherName.isBlank()) continue;
+            Object deathDate = isASelf ? r.get("bDeathDate") : r.get("aDeathDate");
+            String status = nvl(isASelf ? (String) r.get("bStatus") : (String) r.get("aStatus"));
+            if (isDead(deathDate, status)) continue;
+            // 关系反转
+            String rawRel = nvl((String) r.get("rel"));
+            String rel = isASelf ? rawRel : com.hp.house.service.FamilyRelationService.reverseOf(
+                    rawRel, nvl((String) r.get("aGender")), (String) r.get("aIdCard"));
+            java.util.Map<String, String> item = new java.util.HashMap<>();
+            item.put("name", otherName);
+            item.put("relation", rel);
+            item.put("idCard", otherId == null ? "" : otherId);
+            out.add(item);
+        }
+        return out;
+    }
+
+    /** 判断是否已死亡：deathDate 不为空 OR status 含死亡字样 */
+    private static boolean isDead(Object deathDate, String status) {
+        if (deathDate != null) return true;
+        if (status != null && status.contains("死亡")) return true;
+        return false;
+    }
+
+    private static String nvl(String s) { return s == null ? "" : s.trim(); }
+
+    private static String sexOfIdCard(String id) {
+        if (id == null) return "";
+        String v = id.trim();
+        int g;
+        try {
+            if (v.length() == 18)      g = Character.getNumericValue(v.charAt(16));
+            else if (v.length() == 15) g = Character.getNumericValue(v.charAt(14));
+            else return "";
+        } catch (Exception e) { return ""; }
+        return g % 2 == 1 ? "男" : "女";
+    }
+
     /** 高龄补贴预警：未来 2 个月内即将满 80 岁、且尚未办理的居民 */
     public Map<String, Object> upcoming80() {
         java.util.List<Map<String, Object>> list = householdMapper.findUpcoming80Birthday();
@@ -159,17 +348,13 @@ public class GaolingInfoService {
 
     @Transactional
     public int update(GaolingInfo gaolingInfo) {
+        GaolingInfo old = gaolingInfoMapper.findByIdCard(gaolingInfo.getIdCard());
+
         String st = gaolingInfo.getGaolingStatus();
-        // 快速「停发/发放」只发 {idCard, gaolingStatus} 不带日期（见 GaolingView.quickChangeStatus）：
-        // 停发补当天，否则 endDate 会长期空着
         if ("停发".equals(st) && gaolingInfo.getEndDate() == null) {
             gaolingInfo.setEndDate(LocalDate.now());
         }
-        // 审批日期只在「首次发放」补当天：办理中→正常且库里从没审批过才算待遇起算日。
-        // 恢复（停发→正常）绝不覆盖——PATCH 只带状态、payload 的 approvalDate 恒为 null，
-        // 必须回查台账里已有值就原样保留（审批日期是历史事实，不随停发/恢复轮回变动）
         if ("正常".equals(st) && gaolingInfo.getApprovalDate() == null) {
-            GaolingInfo old = gaolingInfoMapper.findByIdCard(gaolingInfo.getIdCard());
             if (old != null && old.getApprovalDate() == null) {
                 gaolingInfo.setApprovalDate(LocalDate.now());
             }

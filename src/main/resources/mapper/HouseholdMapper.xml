@@ -28,6 +28,7 @@
         <!-- 状态信息映射 -->
         <result column="status" property="status"/>
         <result column="remark" property="remark"/>
+        <result column="birth_date" property="birthDate"/>
         <result column="death_date" property="deathDate"/>
         <result column="insurance_type" property="insuranceType"/>
 
@@ -55,7 +56,7 @@
 
     <!-- 基础列列表，用于 SELECT 查询 -->
     <sql id="Base_Column_List">
-        id, household_no, name, relation, gender, age, group_name, region, town, detail,
+        id, household_no, name, relation, gender, age, birth_date, group_name, region, town, detail,
         phone, id_card, status, remark, death_date, insurance_type,
         is_dibao, is_dibian, is_tekun, is_zhongcan, is_tuiyiren, is_dangyuan,
         is_tuopinhu, is_jiancehu, is_gaoling, is_yanglao, is_huli, is_shenghuo,
@@ -206,6 +207,17 @@
         ORDER BY name
     </select>
 
+    <!-- 按村组 + 直系亲属关系查候选联系人，排除申请人本人 -->
+    <select id="findByGroupAndRelations" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM household
+        WHERE group_name = #{group}
+          AND id_card != #{excludeIdCard}
+          AND TRIM(IFNULL(relation, '')) IN
+        <foreach collection="relations" item="r" open="(" separator="," close=")">#{r}</foreach>
+        ORDER BY household_no, name
+    </select>
+
     <!-- 批量反查各户户主：只取展示必需的 3 列；relation 是自由文本，故用传入的关键字集合匹配 -->
     <select id="findHeadMembersByNos" resultMap="BaseResultMap">
         SELECT household_no, name, relation
@@ -233,14 +245,14 @@
     <!-- 插入单条记录，使用数据库自增主键 -->
     <insert id="insert" parameterType="com.hp.house.entity.Household" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO household (
-            household_no, name, relation, gender, age, group_name, region, town, detail,
+            household_no, name, relation, gender, age, birth_date, group_name, region, town, detail,
             phone, id_card, status, remark, death_date, insurance_type,
             is_dibao, is_dibian, is_tekun, is_zhongcan, is_tuiyiren, is_dangyuan,
             is_tuopinhu, is_jiancehu, is_gaoling, is_yanglao, is_huli, is_shenghuo,
             is_guer, is_wfry, is_college, is_employed,
             roles
         ) VALUES (
-            #{householdNo}, #{name}, #{relation}, #{gender}, #{age}, #{group}, #{region}, #{town}, #{detail},
+            #{householdNo}, #{name}, #{relation}, #{gender}, #{age}, #{birthDate}, #{group}, #{region}, #{town}, #{detail},
             #{phone}, #{idCard}, #{status}, #{remark}, #{deathDate}, #{insuranceType},
             #{isDibao}, #{isDibian}, #{isTekun}, #{isZhongcan}, #{isTuiyiren}, #{isDangyuan},
             #{isTuopinhu}, #{isJiancehu}, #{isGaoling}, #{isYanglao}, #{isHuli}, #{isShenghuo},
@@ -252,7 +264,7 @@
     <!-- 批量插入记录（使用 foreach 标签遍历列表） -->
     <insert id="batchInsert">
         INSERT INTO household (
-            household_no, name, relation, gender, age, group_name, region, town, detail,
+            household_no, name, relation, gender, age, birth_date, group_name, region, town, detail,
             phone, id_card, status, remark, death_date, insurance_type,
             is_dibao, is_dibian, is_tekun, is_zhongcan, is_tuiyiren, is_dangyuan,
             is_tuopinhu, is_jiancehu, is_gaoling, is_yanglao, is_huli, is_shenghuo,
@@ -261,7 +273,7 @@
         ) VALUES
         <foreach collection="list" item="item" separator=",">
             (
-                #{item.householdNo}, #{item.name}, #{item.relation}, #{item.gender}, #{item.age}, #{item.group}, #{item.region}, #{item.town}, #{item.detail},
+                #{item.householdNo}, #{item.name}, #{item.relation}, #{item.gender}, #{item.age}, #{item.birthDate}, #{item.group}, #{item.region}, #{item.town}, #{item.detail},
                 #{item.phone}, #{item.idCard}, #{item.status}, #{item.remark}, #{item.deathDate}, #{item.insuranceType},
                 #{item.isDibao}, #{item.isDibian}, #{item.isTekun}, #{item.isZhongcan}, #{item.isTuiyiren}, #{item.isDangyuan},
                 #{item.isTuopinhu}, #{item.isJiancehu}, #{item.isGaoling}, #{item.isYanglao}, #{item.isHuli}, #{item.isShenghuo},
@@ -281,6 +293,7 @@
             <if test="relation != null">relation = #{relation},</if>
             <if test="gender != null">gender = #{gender},</if>
             <if test="age != null">age = #{age},</if>
+            <if test="birthDate != null">birth_date = #{birthDate},</if>
             <if test="group != null">group_name = #{group},</if>
             <if test="region != null">region = #{region},</if>
             <if test="town != null">town = #{town},</if>
@@ -363,6 +376,7 @@
             <if test="relation != null">relation = #{relation},</if>
             <if test="gender != null">gender = #{gender},</if>
             <if test="age != null">age = #{age},</if>
+            <if test="birthDate != null">birth_date = #{birthDate},</if>
             <if test="group != null">group_name = #{group},</if>
             <if test="region != null">region = #{region},</if>
             <if test="town != null">town = #{town},</if>

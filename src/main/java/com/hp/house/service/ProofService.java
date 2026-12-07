@@ -6,8 +6,6 @@ import com.hp.house.entity.ProofTemplate;
 import com.hp.house.mapper.HouseholdMapper;
 import com.hp.house.mapper.ProofRecordMapper;
 import com.hp.house.mapper.ProofTemplateMapper;
-import com.openhtmltopdf.extend.FSSupplier;
-import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -342,131 +340,7 @@ public class ProofService {
         return new ArrayList<>(set);
     }
 
-    // ========== PDF 生成（openhtmltopdf，现代 HTML→PDF 引擎） ==========
-
-    /** 优先用项目内嵌的开源字体（允许嵌入 PDF），再回退系统字体（不允许嵌入）
-     *  项目字体请放在 src/main/resources/fonts/ 下（打包后位于 classpath:fonts/）
-     */
-    private static final String[][] FONT_CANDIDATES = {
-        // 逻辑名        → 优先 classpath 开源 TTF 字体（允许嵌入，openhtmltopdf 支持）  → 兜底系统字体
-        {"宋体",       "fonts/SourceHanSerifCN-Regular.ttf", "/System/Library/Fonts/Supplemental/Songti.ttc"},
-        {"黑体",       "fonts/SourceHanSansCN-Bold.ttf",     "/System/Library/Fonts/STHeiti Medium.ttc"},
-        {"黑体",       "fonts/SourceHanSansCN-Bold.ttf",     "/System/Library/Fonts/PingFang.ttc"},
-        {"仿宋",       "fonts/SourceHanSansCN-Regular.ttf",  "/System/Library/Fonts/Supplemental/Songti.ttc"},
-        {"楷体",       "fonts/SourceHanSansCN-Regular.ttf",  "/System/Library/Fonts/Supplemental/Songti.ttc"},
-        {"微软雅黑",   "fonts/SourceHanSansCN-Regular.ttf",  "/System/Library/Fonts/PingFang.ttc"},
-        {"小标宋体",   "fonts/SourceHanSerifCN-Regular.ttf", "/System/Library/Fonts/Supplemental/Songti.ttc"},
-        // 前端用的英文别名 → 也映射到同一字体
-        {"SimSun",     "fonts/SourceHanSerifCN-Regular.ttf", "/System/Library/Fonts/Supplemental/Songti.ttc"},
-        {"SimHei",     "fonts/SourceHanSansCN-Bold.ttf",     "/System/Library/Fonts/STHeiti Medium.ttc"},
-        {"FangSong",   "fonts/SourceHanSansCN-Regular.ttf",  "/System/Library/Fonts/Supplemental/Songti.ttc"},
-        {"KaiTi",      "fonts/SourceHanSansCN-Regular.ttf",  "/System/Library/Fonts/Supplemental/Songti.ttc"},
-        {"Microsoft YaHei", "fonts/SourceHanSansCN-Regular.ttf", "/System/Library/Fonts/PingFang.ttc"},
-        {"XiaoBiaoSong",    "fonts/SourceHanSerifCN-Regular.ttf", "/System/Library/Fonts/Supplemental/Songti.ttc"},
-    };
-
-    /** 字体注册结果缓存：逻辑名 → 加载方式（"classpath:xxx" 或 "file:xxx"） */
-    private static volatile Map<String, String> FONT_CACHE = null;
-
-    /** 懒加载：优先查 classpath（允许嵌入），找不到查系统文件（不允许嵌入兜底） */
-    private static synchronized Map<String, String> scanFonts() {
-        if (FONT_CACHE != null) return FONT_CACHE;
-        Map<String, String> result = new LinkedHashMap<>();
-        ClassLoader cl = ProofService.class.getClassLoader();
-        for (String[] candidate : FONT_CANDIDATES) {
-            String logicalName = candidate[0];
-            if (result.containsKey(logicalName)) continue;
-            // 1. 先查 classpath（开源允许嵌入）
-            for (int i = 1; i < candidate.length; i++) {
-                String path = candidate[i];
-                if (path.startsWith("fonts/")) {
-                    if (cl.getResource(path) != null) {
-                        result.put(logicalName, "classpath:" + path);
-                        break;
-                    }
-                } else {
-                    // 2. 再查系统文件路径
-                    Path p = Path.of(path);
-                    if (Files.exists(p)) {
-                        result.put(logicalName, "file:" + path);
-                        break;
-                    }
-                }
-            }
-        }
-        FONT_CACHE = result;
-        return result;
-    }
-
-    /** 生成带 @page 和样式的完整 HTML */
-    private String wrapHtml(String bodyHtml) {
-        return "<!DOCTYPE html>\n" +
-            "<html><head><meta charset=\"UTF-8\"/>\n" +
-            "<style>\n" +
-            "  @page { size: A4; margin: 37mm 26mm 35mm 28mm; }\n" +
-            "  body { color:#000; background:#fff; margin:0; padding:0; }\n" +
-            "  p.body-line { text-indent: 2em; }\n" +
-            "  p.body-empty { text-indent: 0; }\n" +
-            "  p.sign-unit, p.sign-date { text-indent: 0 !important; }\n" +
-            "</style></head><body>\n" +
-            bodyHtml + "\n</body></html>";
-    }
-
-    /** 已保存记录 → PDF 字节 */
-    public byte[] buildPdf(ProofRecord r) {
-        return renderPdf(buildPrintHtml(r));
-    }
-
-    /** 前端动态参数（未保存）→ PDF 字节 */
-    public byte[] buildPdfDynamic(String proofType, String title, String content,
-                                    String unit, String issueDate, String styleJson) {
-        Map<String, Object> style = parseStyle(styleJson);
-        return renderPdf(buildPrintHtmlDynamic(proofType, title, content, unit, issueDate, style));
-    }
-
-    /** 核心渲染：openhtmltopdf 把 HTML + inline CSS → PDF */
-    private byte[] renderPdf(String bodyHtml) {
-        try {
-            Map<String, String> fontMap = scanFonts();
-            String fullHtml = wrapHtml(bodyHtml);
-
-            PdfRendererBuilder builder = new PdfRendererBuilder();
-            builder.useFastMode();
-
-            // 注册所有找到的中文字体
-            ClassLoader cl = ProofService.class.getClassLoader();
-            for (Map.Entry<String, String> e : fontMap.entrySet()) {
-                String source = e.getValue();
-                String logicalName = e.getKey();
-                try {
-                    if (source.startsWith("classpath:")) {
-                        // classpath 资源 → 用 FSSupplier 包装（兼容 jar 打包）
-                        String cpPath = source.substring("classpath:".length());
-                        InputStream is = cl.getResourceAsStream(cpPath);
-                        if (is != null) {
-                            // FSSupplier 是 openhtmltopdf 要求的函数式接口，每次调用 get() 给新的流
-                            builder.useFont((FSSupplier<InputStream>) () -> cl.getResourceAsStream(cpPath), logicalName);
-                        }
-                    } else if (source.startsWith("file:")) {
-                        // 系统文件路径
-                        builder.useFont(new File(source.substring("file:".length())), logicalName);
-                    }
-                } catch (Exception ignored) {
-                    // 系统字体可能不允许嵌入 → 跳过；PDF 阅读器会 fallback 显示
-                }
-            }
-
-            builder.withHtmlContent(fullHtml, null);
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            builder.toStream(baos);
-            builder.run();
-            return baos.toByteArray();
-        } catch (Exception ex) {
-            throw new RuntimeException("PDF 生成失败：" + ex.getMessage(), ex);
-        }
-    }
-
-    /** 动态拼打印 HTML（未保存时用，和 buildPrintHtml 逻辑一致） */
+    // ========== 构建打印 HTML （前端浏览器 Ctrl+P 打印） ==========
     @SuppressWarnings("unchecked")
     public String buildPrintHtmlDynamic(String proofType, String title, String content,
                                          String unit, String issueDate, Map<String, Object> style) {

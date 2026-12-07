@@ -71,10 +71,7 @@ public class WritePermissionInterceptor implements HandlerInterceptor {
         // 登录自身与"改自己密码"：任何登录用户都必须能用，绝不能按 biz:add 误拦
         if (uri.equals("/api/login") || uri.equals("/api/logout") || uri.equals("/api/me")
                 || uri.equals("/api/change-password")) return null;
-        // 证明 PDF 预览：任何登录用户都能打印（编辑态未保存时的临时预览）
-        if (uri.equals("/api/proof/pdf-preview")) return null;
-
-        // 三个"读也敏感"的系统页：不分 method
+        // 其他写接口一律走权限校验三个"读也敏感"的系统页：不分 method
         if (uri.startsWith("/api/user"))          return Perm.SYS_USER;
         if (uri.startsWith("/api/access-log"))    return Perm.SYS_AUDIT;
         if (uri.startsWith("/api/data-check"))    return Perm.SYS_CHECK;

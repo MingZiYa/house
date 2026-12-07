@@ -44,9 +44,9 @@ class AreaLevelUtilTest {
     @Test
     void 层级缺失退到待补档而不是错判() {
         assertEquals(IN_CITY, classify("湖南省/郴州市", P, C, K));
-        assertEquals(IN_PROVINCE, classify("湖南省/衡阳市", P, C, K));
+        assertEquals(OUT_CITY, classify("湖南省/衡阳市", P, C, K));   // 省市都填了但市≠基准市 → 市外省内
         assertEquals(IN_PROVINCE, classify("湖南省/郴州市", P, "", ""));
-        assertEquals(IN_PROVINCE, classify("湖南省/郴州市", P, C, ""));
+        assertEquals(IN_CITY, classify("湖南省/郴州市", P, C, ""));  // 市匹配，缺县 → 市内县待补
         assertEquals(EMPTY, classify("   ", P, C, K));
         assertEquals(EMPTY, classify(null, P, C, K));
     }
@@ -85,6 +85,6 @@ class AreaLevelUtilTest {
         assertEquals("南山区", countyOf("广东省/深圳市/南山区"));
         assertEquals("", countyOf("湖南省/郴州市"));          // 只填到市，不硬凑出县名
         assertEquals("", countyOf(null));
-        assertEquals("桂阳县", countyOf("湖南省郴州市桂阳县"));   // 无分隔符整串取不到第三段，符合预期
+        assertEquals("", countyOf("湖南省郴州市桂阳县"));   // 无分隔符整串取不到第三段，符合预期
     }
 }

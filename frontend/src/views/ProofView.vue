@@ -821,7 +821,10 @@ const hp = v => Math.round((v || 14) * 2)
 function exportWord() {
   const s = formStyle.value
   const title = types.value[formType.value] || '证明'
-  const fileName = `${formName.value || '证明'}-${title}-${formIssueDate.value || todayStr()}.docx`
+  const group = formGroup.value ? `${formGroup.value}-` : ''
+  const name = formName.value || '证明'
+  const date = formIssueDate.value || todayStr()
+  const fileName = `${group}${name}-${title}-${date}.docx`
   const bodyFont = toDocxFontFamily(s.body.fontFamily)
   const titleFont = toDocxFontFamily(s.title.fontFamily)
   const unitFont = toDocxFontFamily(s.unit.fontFamily)
@@ -906,7 +909,8 @@ async function reExportWord(row) {
     const r = await res.json()
     const s = mergeStyle(r.styleJson)
     const title = r.title || types.value[r.proofType] || r.proofType
-    const fileName = `${r.personName || ''}-${title}-${r.issueDate || ''}.docx`
+    const group = r.personGroup ? `${r.personGroup}-` : ''
+    const fileName = `${group}${r.personName || ''}-${title}-${r.issueDate || ''}.docx`
 
     // 下面和 exportWord 完全一样的 docx 构建逻辑
     const bodyFont = toDocxFontFamily(s.body.fontFamily)

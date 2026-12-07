@@ -48,13 +48,25 @@ public interface HouseholdMapper {
                                      @Param("status") String status,
                                      @Param("ins") String ins);
 
-    /**
-     * 根据户号查询同户所有成员
+    /** 按户号查询同户所有成员
      *
      * @param householdNo 户号
      * @return 该户所有成员列表
      */
     List<Household> findByHouseholdNo(@Param("householdNo") String householdNo);
+
+    /**
+     * 按「村组 + 直系亲属关系」查询候选联系人。
+     * 用于家庭成员联系人自动匹配：有些亲属（如嫁出的女儿）户口不在同户号，但仍在同村组且关系为直系。
+     *
+     * @param group       村组名
+     * @param relations   允许匹配的关系值集合（如 儿子/女儿/配偶/父母）
+     * @param excludeIdCard  排除的身份证号（申请人本人）
+     * @return 符合条件的住户列表
+     */
+    List<Household> findByGroupAndRelations(@Param("group") String group,
+                                            @Param("relations") List<String> relations,
+                                            @Param("excludeIdCard") String excludeIdCard);
 
     /** 精确模式：DB 分页（单位=人） */
     List<Household> findPage(@Param("keyword") String keyword, @Param("group") String group,

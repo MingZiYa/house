@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: house:2.1       # 写死版本号，别用 latest：latest 会让回滚变成重新导包
+    image: house:2.3       # 写死版本号，别用 latest：latest 会让回滚变成重新导包
     container_name: house
     restart: unless-stopped
     ports:

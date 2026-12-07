@@ -26,6 +26,9 @@
         <result column="household_name" property="householdName"/>
         <result column="household_no" property="householdNo"/>
         <result column="group_name" property="groupName"/>
+        <result column="family_member_name" property="familyMemberName"/>
+        <result column="family_member_relation" property="familyMemberRelation"/>
+        <result column="family_member_id_card" property="familyMemberIdCard"/>
     </resultMap>
 
     <sql id="Base_Column_List">
@@ -36,6 +39,7 @@
         g.address,
         g.health_status, g.living_status,
         g.remark, g.create_time, g.update_time,
+        g.family_member_name, g.family_member_relation, g.family_member_id_card,
         h.name as household_name, h.household_no, h.group_name,
         h.phone as contact_phone
     </sql>
@@ -127,14 +131,15 @@
             monthly_amount,
             bank_account, bank_name, payment_cycle,
             address,
-            health_status, living_status, remark
+            health_status, living_status, remark,
+            family_member_name, family_member_relation, family_member_id_card
         ) VALUES (
             #{idCard}, #{ageCategory}, #{birthDate}, #{age},
             #{approvalDate}, #{endDate}, #{gaolingStatus},
-            #{monthlyAmount},
-            #{bankAccount}, #{bankName}, #{paymentCycle},
+            #{monthlyAmount}, #{bankAccount}, #{bankName}, #{paymentCycle},
             #{address},
-            #{healthStatus}, #{livingStatus}, #{remark}
+            #{healthStatus}, #{livingStatus}, #{remark},
+            #{familyMemberName}, #{familyMemberRelation}, #{familyMemberIdCard}
         )
     </insert>
 
@@ -161,6 +166,9 @@
             <if test="healthStatus != null">health_status = #{healthStatus},</if>
             <if test="livingStatus != null">living_status = #{livingStatus},</if>
             <if test="remark != null">remark = #{remark},</if>
+            <if test="familyMemberName != null">family_member_name = #{familyMemberName},</if>
+            <if test="familyMemberRelation != null">family_member_relation = #{familyMemberRelation},</if>
+            <if test="familyMemberIdCard != null">family_member_id_card = #{familyMemberIdCard},</if>
         </set>
         WHERE id_card = #{idCard}
     </update>

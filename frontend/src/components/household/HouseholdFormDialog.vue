@@ -24,7 +24,12 @@
         <el-col :span="12"><el-form-item label="性别">
           <el-select v-model="form.gender" clearable><el-option label="男" value="男" /><el-option label="女" value="女" /></el-select>
         </el-form-item></el-col>
-        <el-col :span="12"><el-form-item label="年龄"><el-input-number v-model="form.age" :min="0" :max="150" /></el-form-item></el-col>
+        <el-col :span="12"><el-form-item label="出生日期"><el-date-picker v-model="form.birthDate" type="date" value-format="YYYY-MM-DD" :disabled="editing && !!form.birthDate" />
+          <div class="auto-tip">
+            <span v-if="autoFilled">已按身份证识别：{{ form.birthDate }} · {{ form.age }} 岁</span>
+            <span v-else>输入满 15/18 位后自动识别；新生儿无身份证可手工选</span>
+          </div>
+        </el-form-item></el-col>
         <el-col :span="12"><el-form-item label="组别">
           <el-select v-model="form.group" clearable><el-option v-for="g in options.groups" :key="g" :label="g" :value="g" /></el-select>
         </el-form-item></el-col>
@@ -131,7 +136,7 @@ const ROLE_FIELDS = {
 const ALL_ROLES = Object.keys(ROLE_FIELDS)
 
 const roleList = ref([])
-const blank = () => ({ id: null, name: '', householdNo: '', idCard: '', gender: '', age: null, group: '', region: '', town: '', detail: '', phone: '', insuranceType: '', status: '正常', deathDate: '', remark: '', roles: '' })
+const blank = () => ({ id: null, name: '', householdNo: '', idCard: '', gender: '', age: null, birthDate: '', group: '', region: '', town: '', detail: '', phone: '', insuranceType: '', status: '正常', deathDate: '', remark: '', roles: '' })
 const form = reactive(blank())
 const formRef = ref()
 const rules = reactive({
@@ -167,12 +172,23 @@ function genderFromIdCard(idCard) {
   if (isNaN(g)) return null
   return g % 2 === 1 ? '男' : '女'
 }
+function birthFromIdCard(idCard) {
+  const s = String(idCard || '').trim()
+  let y, m, d
+  if (s.length === 18)      { y = +s.substr(6, 4); m = +s.substr(10, 2); d = +s.substr(14, 2) }
+  else if (s.length === 15) { y = 1900 + +s.substr(6, 2); m = +s.substr(8, 2); d = +s.substr(10, 2) }
+  else return null
+  const b = new Date(y, m - 1, d)
+  if (isNaN(b.getTime())) return null
+  return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+}
 function fillFromIdCard(v) {
   const g = genderFromIdCard(v)
   const a = ageFromIdCard(v)
-  if (!g && a == null) { autoFilled.value = false; return }
+  const bd = birthFromIdCard(v)
+  if (!g && a == null && !bd) { autoFilled.value = false; return }
   if (g) form.gender = g
-  if (a != null) form.age = a
+  if (bd) form.birthDate = bd
   autoFilled.value = true
 }
 

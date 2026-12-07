@@ -39,4 +39,9 @@ public class GaolingInfo {
     private String householdName;
     private String householdNo;
     private String groupName;
+
+    // ========== 申领表专用：家庭成员联系人（可手动选择/修改） ==========
+    private String familyMemberName;
+    private String familyMemberRelation;
+    private String familyMemberIdCard;
 }

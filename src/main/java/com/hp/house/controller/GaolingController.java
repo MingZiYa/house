@@ -1,11 +1,15 @@
 // 文件: src/main/java/com/hp/house/controller/GaolingController.java
 package com.hp.house.controller;
 
+import com.deepoove.poi.XWPFTemplate;
 import com.hp.house.entity.GaolingInfo;
 import com.hp.house.service.GaolingInfoService;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -14,6 +18,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.file.*;
+import java.time.Year;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,12 +30,71 @@ import java.util.Map;
 @RequestMapping("/api/gaoling")
 public class GaolingController {
 
+    private static final Logger log = LoggerFactory.getLogger(GaolingController.class);
+
     @Autowired
     private GaolingInfoService gaolingInfoService;
+
+
 
     @GetMapping("/financial-accounts")
     public ResponseEntity<java.util.List<com.hp.house.entity.FinancialInfo>> financialAccounts(@RequestParam String idCard) {
         return ResponseEntity.ok(gaolingInfoService.findFinancialAccounts(idCard));
+    }
+
+    /**
+     * 按身份证查家庭成员候选：①同户其他成员 → ②同村组直系亲属。
+     * 返回 [{name, relation, idCard}] 供新增/编辑高龄补贴时在「家庭成员联系人」下拉里选。
+     */
+    @GetMapping("/family-candidates")
+    public ResponseEntity<java.util.List<java.util.Map<String, String>>> familyCandidates(@RequestParam String idCard) {
+        java.util.List<java.util.Map<String, String>> out = new java.util.ArrayList<>();
+        if (idCard == null || idCard.length() < 15) return ResponseEntity.ok(out);
+        // 用 household 档案拿户号 + 村组
+        com.hp.house.entity.Household hh = gaolingInfoService.findHouseholdByIdCard(idCard);
+        java.util.Set<String> added = new java.util.HashSet<>(); // 去重 key = name|idCard
+
+        // ① 同户其他成员（排除死亡的）
+        if (hh != null && hh.getHouseholdNo() != null && !hh.getHouseholdNo().isBlank()) {
+            java.util.List<com.hp.house.entity.Household> members =
+                    gaolingInfoService.findHouseholdByNo(hh.getHouseholdNo());
+            for (com.hp.house.entity.Household m : members) {
+                if (idCard.equals(m.getIdCard())) continue;
+                if (m.getName() == null || m.getName().isBlank()) continue;
+                // 死亡过滤：deathDate 不为空 或 status 含死亡
+                if (m.getDeathDate() != null) continue;
+                String st = m.getStatus() == null ? "" : m.getStatus();
+                if (st.contains("死亡")) continue;
+                java.util.Map<String, String> item = new java.util.HashMap<>();
+                item.put("name", m.getName());
+                item.put("relation", m.getRelation() == null ? "" : m.getRelation());
+                item.put("idCard", m.getIdCard() == null ? "" : m.getIdCard());
+                item.put("group", m.getGroup() == null ? "" : m.getGroup());
+                item.put("age", m.getAge() == null ? "" : String.valueOf(m.getAge()));
+                item.put("_src", "同户");
+                if (added.add(m.getName() + "|" + item.get("idCard"))) out.add(item);
+            }
+        }
+
+        // ② family_relation 表：跨户亲属（双向匹配，准确得多）
+        java.util.List<java.util.Map<String, String>> relatives =
+                gaolingInfoService.findFamilyRelatives(idCard);
+        for (java.util.Map<String, String> item : relatives) {
+            item.put("_src", "家庭关系");
+            // 跨户亲属需要回查 household 档案拿组别和年龄
+            java.lang.String otherId = item.get("idCard");
+            if (otherId != null && !otherId.isBlank()) {
+                com.hp.house.entity.Household hm =
+                        gaolingInfoService.findHouseholdByIdCard(otherId);
+                if (hm != null) {
+                    item.put("group", hm.getGroup() == null ? "" : hm.getGroup());
+                    item.put("age", hm.getAge() == null ? "" : String.valueOf(hm.getAge()));
+                }
+            }
+            if (added.add(item.get("name") + "|" + item.get("idCard"))) out.add(item);
+        }
+
+        return ResponseEntity.ok(out);
     }
 
     @GetMapping("/upcoming80")
@@ -315,6 +381,63 @@ public class GaolingController {
             h.setContentDispositionFormData("attachment", java.net.URLEncoder.encode("高龄补贴导入模板.xlsx", "UTF-8"));
             h.setCacheControl("must-revalidate, proxy-revalidate, max-age=0");
             return new ResponseEntity<>(out.toByteArray(), h, HttpStatus.OK);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
+     * 高龄补贴申领表预览（返回数据 JSON，前端拼表单展示）。
+     * 和下载接口共用 buildApplicationData()，保证预览即下载所见即所得。
+     */
+    @GetMapping("/{idCard}/preview")
+    public ResponseEntity<Map<String, Object>> previewApplication(@PathVariable String idCard) {
+        try {
+            Map<String, Object> data = gaolingInfoService.buildApplicationData(idCard);
+            return ResponseEntity.ok(data);
+        } catch (RuntimeException e) {
+            Map<String, Object> err = new HashMap<>();
+            err.put("success", false);
+            err.put("message", e.getMessage());
+            return new ResponseEntity<>(err, HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * 高龄补贴申领表自动填充下载。
+     * 模板文件放 src/main/resources/templates/gaoling_application.docx，
+     * 占位符见 GaolingInfoService.buildApplicationData()。
+     * 未找到模板时给 404 + 明确提示。
+     */
+    @GetMapping("/{idCard}/application")
+    public ResponseEntity<byte[]> downloadApplication(@PathVariable String idCard) {
+        try {
+            Map<String, Object> data = gaolingInfoService.buildApplicationData(idCard);
+            InputStream tpl = getClass().getClassLoader().getResourceAsStream("templates/gaoling_application.docx");
+            if (tpl == null) {
+                Map<String, Object> err = new HashMap<>();
+                err.put("success", false);
+                err.put("message", "未找到申领表模板，请把 docx 文件放到 src/main/resources/templates/gaoling_application.docx");
+                return new ResponseEntity<>(err.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), HttpStatus.NOT_FOUND);
+            }
+            try (XWPFTemplate tplDoc = XWPFTemplate.compile(tpl).render(data);
+                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                tplDoc.writeAndClose(out);
+                HttpHeaders h = new HttpHeaders();
+                h.setContentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+                String gName = data.get("groupName") == null ? "" : data.get("groupName").toString().trim();
+                String pName = data.get("name") == null ? "" : data.get("name").toString().trim();
+                String rawName = (gName.isEmpty() ? "" : gName + "-") + pName + "-高龄补贴申领表.docx";
+                String filename = java.net.URLEncoder.encode(rawName, "UTF-8").replace("+", "%20");
+                h.setContentDispositionFormData("attachment", filename);
+                h.setCacheControl("must-revalidate, proxy-revalidate, max-age=0");
+                return new ResponseEntity<>(out.toByteArray(), h, HttpStatus.OK);
+            }
+        } catch (IllegalArgumentException e) {
+            return new ResponseEntity<>(e.getMessage().getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    HttpStatus.NOT_FOUND);
         } catch (Exception e) {
             e.printStackTrace();
             return new ResponseEntity<>(HttpStatus.INTERNAL_SERVER_ERROR);

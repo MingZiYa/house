@@ -30,8 +30,11 @@ public class Household {
     /** 性别（男/女） */
     private String gender;
 
-    /** 年龄 */
+    /** 年龄（快照字段，不再写入；getAge() 动态计算覆盖） */
     private Integer age;
+
+    /** 出生日期（权威字段，年龄由它动态计算；新生儿无身份证也能存） */
+    private LocalDate birthDate;
 
     /** 组别（如：一组、二组等） */
     private String group;
@@ -136,6 +139,24 @@ public class Household {
 
     /** 该「户号」对应的户主姓名：由 relation 命中户主关键字的成员反查得到 */
     private String headName;
+
+    // ========== 派生只读：覆盖 age getter，统一动态计算 ==========
+
+    /**
+     * 统一实时年龄计算入口，调用方零改动：
+     *  1. birth_date 有值 → Period.between 精确周岁（新生儿没身份证也能算）
+     *  2. birth_date 空 但 idCard 合法 → IdCardAgeUtil 从身份证号推
+     *  3. 都没有 → 兜底数据库 age 快照（兼容老数据）
+     */
+    public Integer getAge() {
+        if (birthDate != null) {
+            int a = java.time.Period.between(birthDate, LocalDate.now()).getYears();
+            return (a >= 0 && a <= 150) ? a : null;
+        }
+        Integer fromCard = com.hp.house.util.IdCardAgeUtil.age(this.idCard);
+        if (fromCard != null) return fromCard;
+        return this.age;
+    }
 
     /** 完整住址（派生只读，不入库）：省市区(去掉'/') + 镇乡街道 + 详细地址，供展示与导出 */
     public String getFullAddress() {
