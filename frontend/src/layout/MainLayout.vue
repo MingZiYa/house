@@ -20,6 +20,7 @@
         class="menu-wrap"
         :default-active="route.path"
         :collapse="sidebarMini"
+        :collapse-transition="false"
         :unique-opened="false"
         background-color="transparent"
         text-color="#c2cee2"
@@ -33,7 +34,7 @@
             <template #title>{{ g.label === '工作台' ? labelOf(g.items[0]) : g.label }}</template>
           </el-menu-item>
           <!-- 多子项的分组：用 sub-menu 可折叠 -->
-          <el-sub-menu v-else :index="g.label">
+          <el-sub-menu v-else :index="g.label" popper-class="sub-menu-popper">
             <template #title>
               <el-icon><component :is="g.icon" /></el-icon>
               <span>{{ g.label }}</span>
@@ -242,7 +243,8 @@ const MENUS = [
   { path: '/medical',        icon: 'FirstAidKit',    label: '参保登记',      theme: { primary: '#10b981', dark: '#059669' } },
   { path: '/medical-collection', icon: 'Tickets',   label: '参保缴费',      theme: { primary: '#0d9488', dark: '#0f766e' } },
   { path: '/medical-analysis', icon: 'TrendCharts',  label: '参保统计',      theme: { primary: '#059669', dark: '#047857' } },
-  { path: '/pension',        icon: 'Wallet',         label: '养老保障',      theme: { primary: '#f59e0b', dark: '#d97706' } },
+  { path: '/pension',        icon: 'Wallet',         label: '养老待遇',      theme: { primary: '#f59e0b', dark: '#d97706' } },
+  { path: '/pension-payment', icon: 'Tickets',      label: '养老缴费记录',      theme: { primary: '#d97706', dark: '#b45309' } },
   { path: '/dibao',          icon: 'Warning',        label: '最低生活保障',  theme: { primary: '#ef4444', dark: '#dc2626' } },
   { path: '/dibao-detail',   icon: 'House',          label: '低保户详情',    theme: { primary: '#e11d48', dark: '#be123c' } },
   { path: '/subsidy',        icon: 'Present',        label: '残疾人两项补贴', theme: { primary: '#14b8a6', dark: '#0d9488' } },
@@ -272,7 +274,7 @@ const GROUPS = [
   { label: '工作台',       icon: 'HomeFilled',    items: ['/', '/todo-warning', '/household-overview'] },
   { label: '居民档案',     icon: 'Files',         items: ['/household', '/financial', '/student'] },
   { label: '医疗保障',     icon: 'FirstAidKit',   items: ['/medical', '/medical-collection', '/medical-analysis'] },
-  { label: '养老保障',     icon: 'Wallet',        items: ['/pension'] },
+  { label: '养老保障',     icon: 'Wallet',        items: ['/pension', '/pension-payment'] },
   { label: '社会救助',     icon: 'Present',       items: ['/dibao', '/dibao-detail', '/tekun', '/gaoling', '/subsidy', '/child'] },
   { label: '残疾人管理',   icon: 'Document',      items: ['/disability'] },
   { label: '就业服务',     icon: 'Briefcase',     items: ['/employment', '/employment-analysis'] },
@@ -403,6 +405,95 @@ watch(currentTheme, (t) => {
 
 </script>
 
+/* ===== Element Plus collapsed 菜单弹出面板覆盖（全局，非 scoped） ===== */
+<style>
+/* 1. CSS 变量覆盖 tooltip 颜色 */
+:root {
+  --el-tooltip-bg-color: #ffffff;
+  --el-tooltip-text-color: #1e293b;
+  --el-tooltip-border-color: #e2e8f0;
+}
+.el-popper.is-dark {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+}
+.el-popper.is-dark .el-popper__arrow,
+.el-popper.is-dark .el-popper__arrow::before {
+  display: none !important;
+}
+
+/* 2. sub-menu 弹出面板（macOS 系统菜单风格） */
+.sub-menu-popper {
+  background: #ffffff !important;
+  color: #1d1d1f !important;
+  border: none !important;
+  border-radius: 16px !important;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 8px 24px rgba(0, 0, 0, 0.08),
+    0 24px 48px -8px rgba(0, 0, 0, 0.14) !important;
+  padding: 6px !important;
+  min-width: 190px !important;
+  overflow: hidden;
+}
+.sub-menu-popper .el-popper__arrow,
+.sub-menu-popper .el-popper__arrow::before {
+  display: none !important;
+}
+.sub-menu-popper .el-menu {
+  background: transparent !important;
+  border: none !important;
+  padding: 2px !important;
+}
+.sub-menu-popper .el-menu-item,
+.sub-menu-popper .el-sub-menu__title {
+  position: relative;
+  background: transparent !important;
+  color: #1d1d1f !important;
+  border-radius: 10px !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  height: 40px !important;
+  line-height: 40px !important;
+  padding-left: 14px !important;
+  padding-right: 14px !important;
+  margin: 1px 0 !important;
+  transition: background 0.12s ease !important;
+}
+.sub-menu-popper .el-menu-item .el-icon,
+.sub-menu-popper .el-sub-menu__title .el-icon {
+  font-size: 14px !important;
+  margin-right: 12px !important;
+  color: #86868b !important;
+}
+.sub-menu-popper .el-menu-item:hover,
+.sub-menu-popper .el-sub-menu__title:hover {
+  background: #f5f5f7 !important;
+  color: #1d1d1f !important;
+}
+.sub-menu-popper .el-menu-item.is-active {
+  background: #f5f5f7 !important;
+  color: var(--primary, #007aff) !important;
+  font-weight: 500 !important;
+}
+.sub-menu-popper .el-menu-item.is-active::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--primary, #007aff);
+}
+.sub-menu-popper .el-menu-item.is-active .el-icon {
+  color: var(--primary, #007aff) !important;
+}
+</style>
+
 <style scoped>
 .shell { height: 100vh; height: 100dvh; }
 
@@ -430,6 +521,7 @@ watch(currentTheme, (t) => {
   position: relative;
   display: flex;
   flex-direction: column;
+  transition: none !important;
   background:
     radial-gradient(240px 190px at 12% -34px, rgba(var(--primary-rgb), 0.32), transparent 72%),
     radial-gradient(200px 200px at 92% 108%, rgba(var(--primary-rgb), 0.12), transparent 70%),
@@ -438,6 +530,21 @@ watch(currentTheme, (t) => {
   overflow: hidden;
 }
 .aside.mini { --pad: 18px; }
+.aside.mini .menu-wrap { transition: none !important; }
+.aside.mini .menu-wrap.el-menu {
+  padding: 4px 0 14px !important;
+}
+.aside.mini .menu-wrap.el-menu :deep(.el-menu-item),
+.aside.mini .menu-wrap.el-menu :deep(.el-sub-menu__title) {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  justify-content: center;
+  text-align: center;
+}
+.aside.mini .menu-wrap.el-menu :deep(.el-icon) {
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+}
 .aside::after {
   content: '';
   position: absolute; top: 0; right: 0; bottom: 0; width: 1px;
@@ -575,6 +682,7 @@ watch(currentTheme, (t) => {
 .menu-wrap.collapsed .menu-item { padding: 9px 0; justify-content: center; gap: 0; }
 .menu-wrap.collapsed .m-ic { width: 32px; height: 32px; }
 .aside.mini .grp-count { display: none; }
+.menu-wrap.collapsed { padding: 6px 0 14px !important; }
 .menu-wrap.collapsed .menu-grp { margin-top: 4px; }
 .menu-wrap.collapsed .grp-items { display: none; }
 

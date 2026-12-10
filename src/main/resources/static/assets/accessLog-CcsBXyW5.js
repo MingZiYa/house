@@ -1,0 +1,1 @@
+import{a3 as a,a0 as c}from"./index-DGJCvKQn.js";const e=s=>a.get("/api/access-log",{params:s}),t=s=>a.delete("/api/access-log",{params:{days:s}}),p=s=>c("/api/access-log/export",s);export{t as c,p as e,e as l};

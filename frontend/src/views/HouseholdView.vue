@@ -115,7 +115,7 @@
       <el-skeleton v-if="loading && !rows.length" :rows="6" animated class="tbl-skeleton" />
       <el-table v-else class="center-table" :data="rows" border stripe v-loading="loading" max-height="calc(100vh - 220px)">
         <el-table-column type="index" label="序号" width="70" fixed="left" :index="(i) => (query.page - 1) * query.size + i + 1" />
-        <el-table-column prop="householdNo" label="户主" width="140">
+        <el-table-column prop="householdNo" label="户主" width="100">
           <template #default="{ row }">
             <span class="copy-cell head-cell" :title="'户号：' + (row.householdNo || '')">
               <span class="head-name" @dblclick="goOverview(row)" title="双击查看一户通">{{ row.headName || '—' }}</span>
