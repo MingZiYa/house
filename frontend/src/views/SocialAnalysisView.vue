@@ -3,7 +3,7 @@
     <el-card shadow="never" class="hdr">
       <div class="hdr-row">
         <div class="hdr-left">
-          <span class="hdr-title">📊 综合救助统计</span>
+          <span class="hdr-title"><el-icon style="vertical-align: -3px; margin-right: 4px;"><DataAnalysis /></el-icon>综合救助统计</span>
           <span class="hdr-sub">一键总览 · 特困 / 低保 / 脱贫 / 高龄补贴 / 养老待遇 / 重残 / 两项补贴 / 就业 / 大学生</span>
         </div>
         <div class="hdr-tools">
@@ -131,7 +131,7 @@
       <el-card shadow="never" class="blk">
         <template #header>
           <div class="blk-hd">
-            <span class="blk-h">🎁 残疾人两项补贴（生活补贴 + 护理补贴）</span>
+            <span class="blk-h"><el-icon style="vertical-align: -3px; margin-right: 4px;"><Present /></el-icon>残疾人两项补贴（生活补贴 + 护理补贴）</span>
             <div class="blk-actions">
               <span class="blk-tip">按实际享受状态分桶统计</span>
               <button class="export-btn gray" @click="doExport('subsidy', '两项补贴名单.xlsx')">导出</button>
@@ -140,21 +140,21 @@
         </template>
         <div class="subsidy-grid">
           <div class="sub-card sub-both">
-            <div class="sub-icon">🎁🎁</div>
+            <div class="sub-icon"><el-icon :size="28"><Present /></el-icon></div>
             <div class="sub-body">
               <div class="sub-num">{{ data.subsidyTwo?.both || 0 }}</div>
               <div class="sub-label">同时享受<br>生活 + 护理</div>
             </div>
           </div>
           <div class="sub-card sub-living">
-            <div class="sub-icon">🍚</div>
+            <div class="sub-icon"><el-icon :size="28"><Wallet /></el-icon></div>
             <div class="sub-body">
               <div class="sub-num">{{ data.subsidyTwo?.onlyLiving || 0 }}</div>
               <div class="sub-label">仅享受<br>生活补贴</div>
             </div>
           </div>
           <div class="sub-card sub-nursing">
-            <div class="sub-icon">🩺</div>
+            <div class="sub-icon"><el-icon :size="28"><FirstAidKit /></el-icon></div>
             <div class="sub-body">
               <div class="sub-num">{{ data.subsidyTwo?.onlyNursing || 0 }}</div>
               <div class="sub-label">仅享受<br>护理补贴</div>
@@ -172,7 +172,7 @@
       <el-card shadow="never" class="blk">
         <template #header>
           <div class="blk-hd">
-            <span class="blk-h">🌾 脱贫户 / 监测户 明细</span>
+            <span class="blk-h"><el-icon style="vertical-align: -3px; margin-right: 4px;"><Odometer /></el-icon>脱贫户 / 监测户 明细</span>
           </div>
         </template>
         <el-table :data="povertyRows" border stripe size="small">
@@ -355,6 +355,8 @@ onMounted(load)
   position: relative;
   z-index: 1;
 }
+/* 只有 tc-left 的大卡（特困），让左栏撑满 */
+.top-card:not(:has(.tc-right)) > .tc-left { flex: 1; }
 .tc-right:empty { display: none; }
 .tc-sub-row {
   display: flex;
@@ -417,6 +419,8 @@ onMounted(load)
   padding-left: 16px;
   border-left: 1px dashed #e5e7eb;
 }
+/* 只有 mc-left 的小卡（就业/大学生），让左栏撑满 */
+.mid-card:not(:has(.mc-right)) > .mc-left { flex: 1; }
 .mc-right:empty { display: none; }
 
 .mc-label { font-size: 13px; color: #6b7280; margin-bottom: 4px; }
@@ -463,7 +467,7 @@ onMounted(load)
   transition: transform 0.15s;
 }
 .sub-card:hover { transform: translateY(-2px); }
-.sub-icon { font-size: 32px; flex-shrink: 0; }
+.sub-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 48px; height: 48px; border-radius: 10px; background: rgba(255,255,255,0.5); }
 .sub-num { font-size: 32px; font-weight: 800; color: #1f2937; }
 .sub-label { font-size: 13px; color: #6b7280; margin-top: 2px; line-height: 1.4; }
 .sub-both    { background: linear-gradient(135deg, #fef9c3 0%, #fef3c7 100%); }

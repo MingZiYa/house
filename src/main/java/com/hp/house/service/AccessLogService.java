@@ -54,6 +54,10 @@ public class AccessLogService {
         return accessLogMapper.deleteBefore(LocalDateTime.now().minusDays(days));
     }
 
+    public int cleanup(LocalDate before) {
+        return accessLogMapper.deleteBefore(before.atStartOfDay());
+    }
+
     /** 生成 CSV（UTF-8 带 BOM，Excel 直接双击不乱码）；字段加引号、内部引号翻倍、去掉换行防串列 */
     public byte[] exportCsv(String event, String username, String ip, String keyword,
                             LocalDate startDate, LocalDate endDate) {

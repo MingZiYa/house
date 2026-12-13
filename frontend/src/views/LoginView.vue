@@ -21,7 +21,7 @@
         <p class="slogan">民政救助 · 一人一档 · 数据联动</p>
         <ul class="feats">
           <li><el-icon><UserFilled /></el-icon><span>居民、医保、养老多源档案统一归集</span></li>
-          <li><el-icon><Link /></el-icon><span>身份证贯通各业务，标签双向自动联动</span></li>
+          <li><el-icon><Connection /></el-icon><span>身份证贯通各业务，标签双向自动联动</span></li>
           <li><el-icon><TrendCharts /></el-icon><span>低保 / 特困 / 补贴台账与趋势一目了然</span></li>
           <li><el-icon><Lock /></el-icon><span>登录鉴权，敏感数据按权限访问</span></li>
         </ul>
@@ -76,6 +76,7 @@
 import { reactive, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { HomeFilled, UserFilled, Connection, TrendCharts, Lock, User } from '@element-plus/icons-vue'
 import { login } from '../api/auth'
 
 const router = useRouter()

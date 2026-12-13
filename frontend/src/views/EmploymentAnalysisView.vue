@@ -292,17 +292,17 @@ const flows = computed(() => {
 })
 
 const statItems = computed(() => [
-  { label: '在册劳动力', value: overview.value.total, icon: '🧑‍💼', unit: '人',
+  { label: '在册劳动力', value: overview.value.total, icon: 'User', unit: '人',
     hint: '就业台账行数（含未就业登记）' },
-  { label: '已就业', value: overview.value.employed, icon: '✅', unit: '人', hint: '就业状态为「已就业」' },
-  { label: '县内就业', value: overview.value.inCounty, icon: '🏘️', unit: '人',
+  { label: '已就业', value: overview.value.employed, icon: 'Select', unit: '人', hint: '就业状态为「已就业」' },
+  { label: '县内就业', value: overview.value.inCounty, icon: 'House', unit: '人',
     active: filter.area === 'IN_COUNTY' && !filter.sub,
     hint: '永兴县内 · 点击查看名单', onClick: () => pickArea('IN_COUNTY') },
-  { label: '跨县外出', value: overview.value.outOfCounty, icon: '🚄', unit: '人',
+  { label: '跨县外出', value: overview.value.outOfCounty, icon: 'Van', unit: '人',
     hint: '市内县外 + 市外省内 + 省外，不含待补与待规范' },
-  { label: '外出率', value: overview.value.outRatio, icon: '📊', unit: '%',
+  { label: '外出率', value: overview.value.outRatio, icon: 'TrendCharts', unit: '%',
     hint: '跨县外出 ÷ 已就业' },
-  { label: '人均月收入', value: overview.value.avgIncome, icon: '💰', unit: '元',
+  { label: '人均月收入', value: overview.value.avgIncome, icon: 'Wallet', unit: '元',
     hint: '仅统计填了收入且大于 0 的记录' }
 ])
 

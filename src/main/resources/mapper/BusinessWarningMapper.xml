@@ -206,7 +206,7 @@
             </when>
             <when test="type == 'dup_household'">
                 SELECT h.id_card AS idCard, h.name AS name, h.household_no AS householdNo,
-                       h.group_name AS groupName, h.address AS address, h.status AS status,
+                       h.group_name AS groupName, h.status AS status,
                        x.cnt AS copyCount
                 FROM household h
                 JOIN (SELECT id_card, COUNT(*) AS cnt FROM household WHERE status != '注销' GROUP BY id_card HAVING COUNT(*) > 1) x

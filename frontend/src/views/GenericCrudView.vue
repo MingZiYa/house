@@ -67,6 +67,7 @@
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Search, Plus, Download, Document, Upload, Refresh, Edit, Delete } from '@element-plus/icons-vue'
 import http, { download } from '../api/http'
 import { MODULES } from '../config/modules'
 

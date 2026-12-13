@@ -1,13 +1,15 @@
 <template>
-  <el-dialog
+  <el-drawer
     v-model="visible"
     title="🔍 一证通查 · 身份证全模块查询"
-    width="820px"
-    top="6vh"
+    direction="rtl"
+    size="820px"
     destroy-on-close
     append-to-body
+    :modal="false"
     :close-on-click-modal="false"
-    @opened="focusInput"
+    class="lookup-drawer"
+    @opened="onDrawerOpened"
   >
     <!-- 搜索栏 -->
     <div class="lookup-bar">
@@ -173,7 +175,7 @@
       </div>
       <el-button @click="visible = false">关闭</el-button>
     </template>
-  </el-dialog>
+  </el-drawer>
 </template>
 
 <script setup>
@@ -215,6 +217,17 @@ const candidates = ref([])
 
 function focusInput() {
   nextTick(() => cardInputRef.value?.focus())
+}
+
+// ===== 抽屉穿透：drawer append-to-body 后 wrapper 全屏挡点击 =====
+function onDrawerOpened() {
+  setTimeout(() => {
+    const d = document.querySelector('.lookup-drawer.el-drawer')
+    if (!d || !document.body.contains(d) || !d.parentElement) return
+    d.parentElement.style.pointerEvents = 'none'
+    d.style.pointerEvents = 'auto'
+    focusInput()
+  }, 50)
 }
 
 function reset() {
@@ -283,20 +296,7 @@ async function doLookup(picked = false) {
   }
 }
 
-// 快捷键 Ctrl+K 全局唤起
-function onKey(e) {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-    e.preventDefault()
-    emit('update:modelValue', true)
-    focusInput()
-  }
-  if (e.key === 'Escape' && visible.value) {
-    emit('update:modelValue', false)
-  }
-}
-
-onMounted(() => window.addEventListener('keydown', onKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+// 快捷键已统一到 MainLayout 管理，这里不再监听
 
 // 暴露方法给父组件
 defineExpose({ open: () => emit('update:modelValue', true), doLookup: () => doLookup() })
@@ -396,10 +396,15 @@ const extraDibao = (d) => d?.exists ? [
   background: #dbeafe; color: #1d4ed8; margin-left: 4px; font-weight: 600;
 }
 
-.footer-hint { float: left; color: #9ca3af; font-size: 12px; line-height: 32px; display: flex; align-items: center; gap: 4px; }
+.mono-col { font-family: 'SF Mono', Consolas, monospace; font-size: 12px; }
+
+/* 抽屉内部 footer（替代 el-dialog 的 #footer slot） */
+.drawer-footer {
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid #e5e7eb;
+}
+.footer-hint { color: #9ca3af; font-size: 12px; display: flex; align-items: center; gap: 4px; }
 .footer-hint kbd {
   background: #f3f4f6; border: 1px solid #d1d5db; border-radius: 3px;
   padding: 1px 6px; font-size: 11px; font-family: inherit;
 }
-.mono-col { font-family: 'SF Mono', Consolas, monospace; font-size: 12px; }
 </style>

@@ -55,12 +55,21 @@ public class AccessLogController {
     @DeleteMapping
     public ResponseEntity<Map<String, Object>> cleanup(
             @RequestAttribute("currentRole") String role,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate before,
             @RequestParam(defaultValue = "90") int days) {
         Map<String, Object> r = new LinkedHashMap<>();
         if (!"ADMIN".equals(role)) return forbidden(role);
-        int n = accessLogService.cleanup(days);
+        int n;
+        String msg;
+        if (before != null) {
+            n = accessLogService.cleanup(before);
+            msg = "已清理 " + before + " 之前的记录，共 " + n + " 条";
+        } else {
+            n = accessLogService.cleanup(days);
+            msg = "已清理 " + days + " 天前的记录，共 " + n + " 条";
+        }
         r.put("success", true);
-        r.put("message", "已清理 " + days + " 天前的记录，共 " + n + " 条");
+        r.put("message", msg);
         return ResponseEntity.ok(r);
     }
 

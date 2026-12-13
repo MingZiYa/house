@@ -39,7 +39,7 @@
           <span class="th-title">{{ activeLabel }}</span>
           <span class="th-sub" v-if="sampled">仅展示前 {{ rows.length }} 条样本，共 {{ total }} 条</span>
           <span class="th-sub" v-else-if="total > 0">共 {{ total }} 条</span>
-          <span class="th-sub ok" v-else>该项暂未发现异常记录 ✅</span>
+          <span class="th-sub ok" v-else>该项暂未发现异常记录 <el-icon style="vertical-align: -2px; color: #16a34a;"><Check /></el-icon></span>
         </div>
       </div>
 
@@ -124,7 +124,7 @@
 <script setup>
 import { ref, computed, onMounted, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
-import { Refresh } from '@element-plus/icons-vue'
+import { Refresh, Check } from '@element-plus/icons-vue'
 import { getCheckSummary, getCheckDetail } from '../api/dataCheck'
 
 const router = useRouter()

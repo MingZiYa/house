@@ -2,6 +2,7 @@ package com.hp.house.service;
 
 import com.hp.house.mapper.BusinessWarningMapper;
 import com.hp.house.mapper.DeathWarningMapper;
+import com.hp.house.mapper.HouseholdMapper;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -15,13 +16,17 @@ public class BusinessWarningService {
 
     private final BusinessWarningMapper bizMapper;
     private final DeathWarningMapper deathMapper;
+    private final HouseholdMapper householdMapper;
 
-    public BusinessWarningService(BusinessWarningMapper bizMapper, DeathWarningMapper deathMapper) {
+    public BusinessWarningService(BusinessWarningMapper bizMapper, DeathWarningMapper deathMapper,
+                                  HouseholdMapper householdMapper) {
         this.bizMapper = bizMapper;
         this.deathMapper = deathMapper;
+        this.householdMapper = householdMapper;
     }
 
     private static final String[][] CARD_DEFS = {
+        {"newborn_household_incomplete", "新生儿档案待完善", "household 表中 status=新生儿，需完善居民信息", "info"},
         {"death_pending",          "死亡未核销",      "死者仍有待遇未停发，需去对应模块停保", "danger"},
         {"dup_benefit",            "低保特困重复享",   "一人同时在低保和特困正常发放，政策互斥", "danger"},
         {"gaoling_upcoming",       "高龄到龄提醒",    "提前 2 个月内满 80 岁还未申报高龄补贴", "info"},
@@ -46,6 +51,8 @@ public class BusinessWarningService {
             long count;
             if ("death_pending".equals(def[0])) {
                 count = deathCount;
+            } else if ("newborn_household_incomplete".equals(def[0])) {
+                count = householdMapper.countNewbornIncomplete();
             } else {
                 count = toLong(raw == null ? null : raw.get(camelKey(def[0])));
             }
@@ -65,6 +72,9 @@ public class BusinessWarningService {
         if ("death_pending".equals(type)) {
             result.put("death", true);
             result.putAll(deathDetail());
+        } else if ("newborn_household_incomplete".equals(type)) {
+            result.put("death", false);
+            result.put("data", householdMapper.findNewbornIncomplete());
         } else if (ALLOWED_TYPES.contains(type)) {
             result.put("death", false);
             result.put("data", bizMapper.findDetail(type));

@@ -254,7 +254,7 @@
       <el-card shadow="never" class="blk">
         <template #header>
           <div class="blk-hd">
-            <span class="blk-h">📋 组别缴费详表</span>
+            <span class="blk-h"><el-icon style="vertical-align: -3px; margin-right: 4px;"><Document /></el-icon>组别缴费详表</span>
             <span class="blk-tip">人均缴费 = 缴费合计 ÷ 参保人数；补贴占比 = 补贴 ÷ 缴费</span>
           </div>
         </template>
@@ -342,7 +342,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Refresh } from '@element-plus/icons-vue'
+import { Refresh, Document } from '@element-plus/icons-vue'
 import * as api from '../api/medical'
 import { getBusinessYear } from '../api/system'
 import StatBar from '../components/StatBar.vue'

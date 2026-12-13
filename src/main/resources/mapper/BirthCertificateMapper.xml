@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hp.house.mapper.BirthCertificateMapper">
+
+    <resultMap id="BaseResultMap" type="com.hp.house.entity.BirthCertificate">
+        <id column="id" property="id"/>
+        <result column="household_no" property="householdNo"/>
+        <result column="id_card" property="idCard"/>
+        <result column="child_name" property="childName"/>
+        <result column="gender" property="gender"/>
+        <result column="birth_date" property="birthDate"/>
+        <result column="birth_no" property="birthNo"/>
+        <result column="birth_hospital" property="birthHospital"/>
+        <result column="father_name" property="fatherName"/>
+        <result column="father_idcard" property="fatherIdcard"/>
+        <result column="mother_name" property="motherName"/>
+        <result column="mother_idcard" property="motherIdcard"/>
+        <result column="group_name" property="groupName"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, household_no, id_card, child_name, gender, birth_date, birth_no, birth_hospital,
+        father_name, father_idcard, mother_name, mother_idcard, group_name, remark,
+        create_time, update_time
+    </sql>
+
+    <sql id="Find_From">
+        FROM birth_certificate
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (child_name LIKE CONCAT('%',#{keyword},'%')
+                  OR birth_no LIKE CONCAT('%',#{keyword},'%')
+                  OR father_name LIKE CONCAT('%',#{keyword},'%')
+                  OR mother_name LIKE CONCAT('%',#{keyword},'%')
+                  OR household_no LIKE CONCAT('%',#{keyword},'%'))
+            </if>
+            <if test="group != null and group != ''">AND group_name = #{group}</if>
+            <if test="year != null">AND YEAR(birth_date) = #{year}</if>
+            <if test="month != null">AND MONTH(birth_date) = #{month}</if>
+        </where>
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM birth_certificate WHERE id = #{id}
+    </select>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        ORDER BY birth_date DESC
+    </select>
+
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="Find_From"/>
+        ORDER BY birth_date DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="Find_From"/>
+    </select>
+
+    <select id="summary" resultType="map">
+        SELECT
+            COUNT(*) AS total,
+            SUM(CASE WHEN YEAR(birth_date) = YEAR(CURDATE()) THEN 1 ELSE 0 END) AS yearCount,
+            SUM(CASE WHEN YEAR(birth_date) = YEAR(CURDATE()) AND MONTH(birth_date) = MONTH(CURDATE()) THEN 1 ELSE 0 END) AS monthCount,
+            SUM(CASE WHEN gender = '男' THEN 1 ELSE 0 END) AS maleCount,
+            SUM(CASE WHEN gender = '女' THEN 1 ELSE 0 END) AS femaleCount
+        FROM birth_certificate
+    </select>
+
+    <insert id="insert" parameterType="com.hp.house.entity.BirthCertificate"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO birth_certificate
+        (household_no, id_card, child_name, gender, birth_date, birth_no, birth_hospital,
+         father_name, father_idcard, mother_name, mother_idcard, group_name, remark)
+        VALUES
+        (#{householdNo}, #{idCard}, #{childName}, #{gender}, #{birthDate}, #{birthNo}, #{birthHospital},
+         #{fatherName}, #{fatherIdcard}, #{motherName}, #{motherIdcard}, #{groupName}, #{remark})
+    </insert>
+
+    <update id="update" parameterType="com.hp.house.entity.BirthCertificate">
+        UPDATE birth_certificate
+        <set>
+            <if test="householdNo != null">household_no = #{householdNo},</if>
+            <if test="idCard != null">id_card = #{idCard},</if>
+            <if test="childName != null">child_name = #{childName},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <if test="birthDate != null">birth_date = #{birthDate},</if>
+            <if test="birthNo != null">birth_no = #{birthNo},</if>
+            <if test="birthHospital != null">birth_hospital = #{birthHospital},</if>
+            <if test="fatherName != null">father_name = #{fatherName},</if>
+            <if test="fatherIdcard != null">father_idcard = #{fatherIdcard},</if>
+            <if test="motherName != null">mother_name = #{motherName},</if>
+            <if test="motherIdcard != null">mother_idcard = #{motherIdcard},</if>
+            <if test="groupName != null">group_name = #{groupName},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM birth_certificate WHERE id = #{id}
+    </delete>
+
+</mapper>

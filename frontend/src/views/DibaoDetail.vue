@@ -98,16 +98,19 @@
 
       <el-tabs v-model="activeTab" class="detail-tabs">
         <!-- Tab 1: 户级信息（分组卡片化） -->
-        <el-tab-pane label="📋 户级信息" name="household">
+        <el-tab-pane name="household">
+          <template #label>
+            <el-icon style="margin-right: 4px;"><Document /></el-icon>户级信息
+          </template>
           <el-form :model="householdForm" label-position="top" class="wiz-form" :disabled="!editMode">
-            <div class="form-group-title">🔹 户主与证号</div>
+        <div class="form-group-title"><el-icon style="margin-right: 4px; vertical-align: -2px;"><Place /></el-icon>户主与证号</div>
             <el-row :gutter="20">
               <el-col :span="6"><el-form-item label="户主姓名"><el-input v-model="householdForm.headName"/></el-form-item></el-col>
               <el-col :span="12"><el-form-item label="户主身份证"><el-input v-model="householdForm.headIdCard" disabled/></el-form-item></el-col>
               <el-col :span="6"><el-form-item label="组别"><el-input :model-value="detailData?.household?.groupName" disabled/></el-form-item></el-col>
             </el-row>
 
-            <div class="form-group-title">🔹 保障信息</div>
+        <div class="form-group-title"><el-icon style="margin-right: 4px; vertical-align: -2px;"><Present /></el-icon>保障信息</div>
             <el-row :gutter="20">
               <el-col :span="8"><el-form-item label="低保证号"><el-input v-model="householdForm.dibaoNo" placeholder="证号"/></el-form-item></el-col>
               <el-col :span="6"><el-form-item label="类别"><el-select v-model="householdForm.dibaoType" style="width:100%"><el-option label="农村低保" value="农村低保"/><el-option label="城市低保" value="城市低保"/></el-select></el-form-item></el-col>
@@ -384,10 +387,10 @@
               <el-tag size="small" type="info">{{ addHead.group || '-' }}</el-tag>
             </div>
           </div>
-          <el-button link @click="addStep = 1">🔄 重新选择</el-button>
+          <el-button link @click="addStep = 1"><el-icon style="margin-right: 3px;"><Refresh /></el-icon>重新选择</el-button>
         </div>
 
-        <div class="wiz-panel-title">📋 户级信息</div>
+        <div class="wiz-panel-title"><el-icon style="margin-right: 4px; vertical-align: -2px;"><Document /></el-icon>户级信息</div>
         <el-form :model="addForm" label-position="top" class="wiz-form">
           <div class="form-group-title">🔹 保障信息</div>
           <el-row :gutter="20">
@@ -554,7 +557,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Loading } from '@element-plus/icons-vue'
+import { Search, Loading, Document, Present, Refresh, Place } from '@element-plus/icons-vue'
 import {
   listHouseholds, getFullHousehold, saveHousehold, deleteHousehold,
   addDependent, updateDependent, deleteDependent,

@@ -166,9 +166,9 @@ const query = reactive({ keyword: '', category: '', level: '', status: '', group
 const scheduleSearch = useDebounceFn(() => { query.page = 1; reload() }, 350)
 
 const statItems = computed(() => [
-  { label: '在册总人数', value: summary.value.count, icon: '📋', unit: '人' },
-  { label: '持证在册', value: summary.value.validCount, icon: '✅', unit: '人' },
-  { label: '重度(一二级)', value: summary.value.severeCount, icon: '♿', unit: '人' }
+  { label: '在册总人数', value: summary.value.count, icon: 'UserFilled', unit: '人' },
+  { label: '持证在册', value: summary.value.validCount, icon: 'Select', unit: '人' },
+  { label: '重度(一二级)', value: summary.value.severeCount, icon: 'FirstAidKit', unit: '人' }
 ])
 
 const formVisible = ref(false)

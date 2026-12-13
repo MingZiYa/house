@@ -110,7 +110,9 @@
     </div>
 
     <!-- 新增/编辑 -->
-    <el-dialog v-model="formVisible" :title="isMemberEdit ? '编辑成员低保' : '新增/编辑户主低保'" width="680px">
+    <el-drawer v-model="formVisible" direction="rtl" size="680px" :modal="false" :append-to-body="true"
+               :title="isMemberEdit ? '编辑成员低保' : '新增/编辑户主低保'"
+               class="form-drawer" @opened="onDrawerOpened">
       <el-form :model="form" label-width="120px">
         <el-form-item label="身份证号" required>
           <IdCardInput v-model="form.idCard" :disabled="!!form.idCardLocked" style="max-width: 280px"
@@ -160,10 +162,11 @@
         <el-button @click="formVisible = false">取消</el-button>
         <el-button type="primary" @click="save">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 换户主 -->
-    <el-dialog v-model="headVisible" title="变更保障户主" width="460px">
+    <el-drawer v-model="headVisible" direction="rtl" size="460px" :modal="false" :append-to-body="true"
+               title="变更保障户主" class="head-drawer" @opened="onDrawerOpened">
       <p>把户主由 <b>{{ headCtx.oldHeadName }}（{{ headCtx.oldHeadIdCard }}）</b> 变更为本户成员：</p>
       <el-select v-model="headCtx.newHeadIdCard" placeholder="选择新户主" style="width:100%">
         <el-option v-for="m in headCtx.memberOptions" :key="m.idCard" :label="`${m.householdName}（${m.relationToHead || '成员'}）`" :value="m.idCard" />
@@ -173,7 +176,7 @@
         <el-button @click="headVisible = false">取消</el-button>
         <el-button type="primary" @click="saveChangeHead">确认变更</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
     <ImportResultDialog v-model:visible="importDialog" :result="importResult" @reload="reload" />
   </div>
 </template>
@@ -335,6 +338,18 @@ function clearKw() {
   activeKw.value = ''; query.keyword = ''
   router.replace({ query: {} }); reload()
 }
+
+// ===== 抽屉穿透：append-to-body 后 wrapper 全屏挡点击 =====
+function onDrawerOpened() {
+  setTimeout(() => {
+    document.querySelectorAll('.form-drawer.el-drawer, .head-drawer.el-drawer').forEach((d) => {
+      if (!document.body.contains(d) || !d.parentElement) return
+      d.parentElement.style.pointerEvents = 'none'
+      d.style.pointerEvents = 'auto'
+    })
+  }, 50)
+}
+
 onMounted(() => { getOptions().then((o) => { groups.value = o.groups || [] }).catch(() => {}); applyKw() })
 watch(() => route.query.kw, applyKw)
 

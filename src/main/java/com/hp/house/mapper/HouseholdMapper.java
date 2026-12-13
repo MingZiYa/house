@@ -178,6 +178,10 @@ public interface HouseholdMapper {
      */
     Household findByIdCard(@Param("idCard") String idCard);
 
+    /** 预警：新生儿档案待完善（household.status='新生儿'） */
+    long countNewbornIncomplete();
+    List<Household> findNewbornIncomplete();
+
     /** 根据户号查询同户所有成员 */
     List<Household> findByNo(@Param("householdNo") String householdNo);
 

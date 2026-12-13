@@ -116,16 +116,22 @@ function currentFilters() {
 
 function onExport() { exportAccessLogs(currentFilters()) }
 
-async function onCleanup() {
-  try {
-    await ElMessageBox.confirm('将删除所选天数之前的所有审计记录（默认 90 天前），不可恢复。', '清理旧记录',
-      { type: 'warning', confirmButtonText: '清理90天前', cancelButtonText: '取消' })
-  } catch { return }
-  try {
-    const res = await cleanupAccessLogs(90)
-    ElMessage.success(res.message || '已清理')
-    reload()
-  } catch { /* 拦截器已弹错 */ }
+function onCleanup() {
+  const endDate = query.dateRange?.[1]
+  if (!endDate) {
+    ElMessage.warning('请先在上方「日期」筛选器里选择结束日期')
+    return
+  }
+  ElMessageBox.confirm(
+    `将删除 ${endDate} 及之前的所有访问日志，不可恢复。继续？`,
+    '清理旧记录',
+    { type: 'warning', confirmButtonText: '确认清理', cancelButtonText: '取消' }
+  ).then(() => {
+    cleanupAccessLogs({ before: endDate }).then((res) => {
+      ElMessage.success(res.message || `已清理 ${endDate} 及之前的记录`)
+      reload()
+    })
+  }).catch(() => {})
 }
 
 onMounted(load)

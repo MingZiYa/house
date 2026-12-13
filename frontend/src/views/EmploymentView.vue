@@ -266,11 +266,11 @@ const query = reactive({ keyword: '', status: '', workType: '', group: '', page:
 const scheduleSearch = useDebounceFn(() => { query.page = 1; reload() }, 350)
 
 const statItems = computed(() => [
-  { label: '在册劳动力', value: summary.value.count,        icon: '🧑‍💼', unit: '人' },
-  { label: '已就业',     value: summary.value.employedCount, icon: '✅',   unit: '人' },
-  { label: '单位职工',   value: summary.value.danweiCount,   icon: '🏢',   unit: '人' },
-  { label: '未就业·待业', value: summary.value.unemployedCount, icon: '🕓', unit: '人' },
-  { label: '外出务工',   value: summary.value.migrantCount,  icon: '🚆',   unit: '人' }
+  { label: '在册劳动力', value: summary.value.count,        icon: 'User', unit: '人' },
+  { label: '已就业',     value: summary.value.employedCount, icon: 'Select', unit: '人' },
+  { label: '单位职工',   value: summary.value.danweiCount,   icon: 'OfficeBuilding', unit: '人' },
+  { label: '未就业·待业', value: summary.value.unemployedCount, icon: 'Clock', unit: '人' },
+  { label: '外出务工',   value: summary.value.migrantCount,  icon: 'Van', unit: '人' }
 ])
 
 async function reload() {

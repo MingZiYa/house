@@ -81,6 +81,12 @@
               <span>一证通查</span>
               <kbd>Ctrl+K</kbd>
             </el-button>
+            <!-- 快速搜索按钮 -->
+            <el-button size="small" class="lookup-btn" @click="quickSearchVisible = true">
+              <el-icon><Search /></el-icon>
+              <span>快速搜索</span>
+              <kbd>Ctrl+Shift+K</kbd>
+            </el-button>
             <YearSwitch />
             <DeathBadge />
             <i class="head-dot" :style="{ background: currentTheme.primary }"></i>
@@ -102,6 +108,8 @@
 
     <!-- 一证通查全局弹窗 -->
     <PersonLookupDialog v-model="lookupVisible" @lookup="onQuickLookup" />
+    <!-- 全局快速搜索 -->
+    <QuickSearchDialog v-model="quickSearchVisible" />
 
       <!-- 标签条：开过的页面留在这里，切走只隐藏不销毁 -->
       <div class="tabstrip">
@@ -177,7 +185,8 @@ import { isAdmin } from '../composables/usePerm'
 import DeathBadge from '../components/DeathBadge.vue'
 import YearSwitch from '../components/YearSwitch.vue'
 import PersonLookupDialog from '../components/PersonLookupDialog.vue'
-import { Search, HomeFilled, Files, Present, User, DataAnalysis, Tools, Lock, Link } from '@element-plus/icons-vue'
+import QuickSearchDialog from '../components/QuickSearchDialog.vue'
+import { Search, HomeFilled, Files, Present, User, DataAnalysis, Tools, Lock, Link, Top } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -188,6 +197,7 @@ const user = ref(getUser())
 
 // ===== 一证通查弹窗 =====
 const lookupVisible = ref(false)
+const quickSearchVisible = ref(false)
 const globalLookupCard = ref('')
 function openLookup() {
   const card = globalLookupCard.value.trim()
@@ -252,6 +262,7 @@ const MENUS = [
   { path: '/gaoling',        icon: 'Medal',          label: '高龄老人津贴',  theme: { primary: '#8b5cf6', dark: '#6d28d9' } },
   { path: '/disability',     icon: 'Document',       label: '残疾人管理',    theme: { primary: '#3b82f6', dark: '#2563eb' } },
   { path: '/child',          icon: 'User',           label: '困境儿童',      theme: { primary: '#ec4899', dark: '#be185d' } },
+  { path: '/birth',          icon: 'MagicStick',     label: '新生儿管理',    theme: { primary: '#06b6d4', dark: '#0891b2' } },
   { path: '/student',        icon: 'Reading',        label: '大学生信息',    theme: { primary: '#0ea5e9', dark: '#0284c7' } },
   { path: '/employment',     icon: 'Briefcase',      label: '就业登记',      theme: { primary: '#22c55e', dark: '#15803d' } },
   { path: '/employment-analysis', icon: 'TrendCharts', label: '就业统计',     theme: { primary: '#059669', dark: '#047857' } },
@@ -272,7 +283,7 @@ const MENUS = [
 // 侧栏分区（按民政/社保业务域分组）
 const GROUPS = [
   { label: '工作台',       icon: 'HomeFilled',    items: ['/', '/todo-warning', '/household-overview'] },
-  { label: '居民档案',     icon: 'Files',         items: ['/household', '/financial', '/student'] },
+  { label: '居民档案',     icon: 'Files',         items: ['/household', '/financial', '/student', '/birth'] },
   { label: '医疗保障',     icon: 'FirstAidKit',   items: ['/medical', '/medical-collection', '/medical-analysis'] },
   { label: '养老保障',     icon: 'Wallet',        items: ['/pension', '/pension-payment'] },
   { label: '社会救助',     icon: 'Present',       items: ['/dibao', '/dibao-detail', '/tekun', '/gaoling', '/subsidy', '/child'] },
@@ -364,12 +375,18 @@ function onResize() {
   if (!isMobile.value) mobileOpen.value = false
 }
 function onKey(e) {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+  const mod = e.ctrlKey || e.metaKey
+  if (mod && e.shiftKey && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    quickSearchVisible.value = !quickSearchVisible.value
+    return
+  }
+  if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') {
     e.preventDefault()
     lookupVisible.value = !lookupVisible.value
     return
   }
-  if ((e.ctrlKey || e.metaKey) && /w/i.test(e.key || '') && route.path !== HOME) { e.preventDefault(); closeTab(route.path) }
+  if (mod && /w/i.test(e.key || '') && route.path !== HOME) { e.preventDefault(); closeTab(route.path) }
 }
 onMounted(() => {
   onResize()
@@ -401,7 +418,6 @@ watch(currentTheme, (t) => {
   root.style.setProperty('--primary-dark', t.dark)
   root.style.setProperty('--primary-rgb', t.rgb)
 }, { immediate: true })
-
 
 </script>
 
@@ -492,6 +508,7 @@ watch(currentTheme, (t) => {
 .sub-menu-popper .el-menu-item.is-active .el-icon {
   color: var(--primary, #007aff) !important;
 }
+
 </style>
 
 <style scoped>

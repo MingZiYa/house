@@ -34,7 +34,7 @@
           </el-table-column>
         </el-table>
       </div>
-      <div v-else class="no-err">✅ 无错误行</div>
+      <div v-else class="no-err"><el-icon style="margin-right: 4px; color: #16a34a;"><Check /></el-icon>无错误行</div>
     </div>
     <template #footer>
       <el-button @click="visible = false">关闭</el-button>
@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+import { Check } from '@element-plus/icons-vue'
 import { computed } from 'vue'
 
 const props = defineProps({

@@ -76,10 +76,15 @@
           </template>
         </el-table-column>
         <el-table-column prop="insuranceCompany" label="参保单位" min-width="130" show-overflow-tooltip />
-        <el-table-column label="身份证号" width="150">
+        <el-table-column label="身份证号" width="170">
           <template #default="{ row }">
             <el-tooltip :content="row.idCard" placement="top">
               <span class="id-mask" @click="copyId(row)">{{ maskId(row.idCard) }}</span>
+            </el-tooltip>
+            <el-tooltip content="复制身份证号" placement="top">
+              <el-button link size="small" class="copy-btn" @click.stop="copyId(row)">
+                <el-icon><CopyDocument /></el-icon>
+              </el-button>
             </el-tooltip>
           </template>
         </el-table-column>
@@ -106,6 +111,7 @@ import { useDebounceFn } from '../composables/useDebounce'
 import KwBanner from '../components/KwBanner.vue'
 import StatBar from '../components/StatBar.vue'
 import { ElMessage } from 'element-plus'
+import { CopyDocument } from '@element-plus/icons-vue'
 
 const PAYS = [
   { key: 'PAID_R',    label: '居民医保' },
@@ -137,12 +143,12 @@ const scheduleSearch = useDebounceFn(() => { query.page = 1; reload() }, 350)
 const statItems = computed(() => {
   const s = summary.value || {}
   return [
-    { label: '应缴人口', value: s.total, icon: '🧑', unit: '人', hint: '除死亡/迁出外的全部在册居民' },
-    { label: '居民医保', value: s.paidR, icon: '✅', unit: '人', hint: '当年有居民医保正常参保记录' },
-    { label: '职工医保', value: s.paidW, icon: '🏢', unit: '人', hint: '当年有职工医保正常参保记录，一般无需再缴居民医保' },
-    { label: '未参保', value: (s.unpaid || 0) + (s.lapsed || 0), icon: '⏰', unit: '人', hint: '去年正常参保、今年没有缴费记录 —— 催缴主力（含断缴多年者）' },
-    { label: '从未参保', value: s.never, icon: '❔', unit: '人', hint: '扩面对象（新增人口/外来落户等）' },
-    { label: '缴费率', value: s.paidRate, icon: '📊', unit: '%', hint: '（居民医保 + 职工医保）÷ 应缴人口' }
+    { label: '应缴人口', value: s.total, icon: 'User', unit: '人', hint: '除死亡/迁出外的全部在册居民' },
+    { label: '居民医保', value: s.paidR, icon: 'Select', unit: '人', hint: '当年有居民医保正常参保记录' },
+    { label: '职工医保', value: s.paidW, icon: 'OfficeBuilding', unit: '人', hint: '当年有职工医保正常参保记录，一般无需再缴居民医保' },
+    { label: '未参保', value: (s.unpaid || 0) + (s.lapsed || 0), icon: 'AlarmClock', unit: '人', hint: '去年正常参保、今年没有缴费记录 —— 催缴主力（含断缴多年者）' },
+    { label: '从未参保', value: s.never, icon: 'QuestionFilled', unit: '人', hint: '扩面对象（新增人口/外来落户等）' },
+    { label: '缴费率', value: s.paidRate, icon: 'TrendCharts', unit: '%', hint: '（居民医保 + 职工医保）÷ 应缴人口' }
   ]
 })
 const areaCount = (k) => (summary.value.area && summary.value.area[k]) ?? 0
@@ -202,6 +208,16 @@ function copyId(row) {
 .pay-tag {
   display: inline-block; padding: 3px 12px; border-radius: 6px;
   font-size: 13px; font-weight: 700; color: #fff; letter-spacing: 0.5px;
+}
+.copy-btn:deep(.el-icon) { font-size: 13px; width: 13px; height: 13px; }
+.copy-btn {
+  padding: 2px 5px !important; margin-left: 4px !important;
+  color: #94a3b8 !important; border-radius: 4px !important;
+  transition: all 0.15s !important;
+}
+.copy-btn:hover {
+  color: #1d4ed8 !important; background: #eff6ff !important;
+  transform: scale(1.12);
 }
 .pay-PAID_R  { background: #16a34a; }
 .pay-PAID_W  { background: #2563eb; }

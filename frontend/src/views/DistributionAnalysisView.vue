@@ -3,7 +3,7 @@
     <el-card shadow="never" class="hdr">
       <div class="hdr-row">
         <div class="hdr-left">
-          <span class="hdr-title">📈 救助分布分析</span>
+          <span class="hdr-title"><el-icon style="vertical-align: -3px; margin-right: 4px;"><TrendCharts /></el-icon>救助分布分析</span>
           <span class="hdr-sub">按组别展示各救助类型覆盖人数 · 多维度柱状对比</span>
         </div>
         <div class="hdr-tools">
@@ -46,7 +46,7 @@
       <el-card shadow="never" class="table-card">
         <template #header>
           <div class="tc-hd">
-            <span>📋 各组别明细</span>
+            <span><el-icon style="vertical-align: -3px; margin-right: 4px;"><Document /></el-icon>各组别明细</span>
             <span class="tc-tip">仅展示选中的救助类型</span>
           </div>
         </template>
@@ -81,7 +81,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import { Refresh, Download, Printer } from '@element-plus/icons-vue'
+import { Refresh, Download, Printer, Document } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import * as api from '../api/social'

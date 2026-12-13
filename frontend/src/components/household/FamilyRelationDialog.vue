@@ -39,7 +39,7 @@
     </div>
 
     <div class="fam-preview" v-if="famOtherName && famRel">
-      ✅ 将保存：<b>{{ famOtherName }}</b> 是 <b>{{ row?.name }}</b> 的
+      <el-icon style="margin-right: 4px; color: #16a34a;"><Check /></el-icon>将保存：<b>{{ famOtherName }}</b> 是 <b>{{ row?.name }}</b> 的
       <el-tag type="primary" size="small" style="margin: 0 4px">{{ famRel }}</el-tag>
       &nbsp;|&nbsp;对方档案会自动反向显示为
       <el-tag type="warning" size="small" style="margin: 0 4px">{{ famReversePreview }}</el-tag>
@@ -79,6 +79,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Check } from '@element-plus/icons-vue'
 import * as api from '../../api/household'
 import * as relApi from '../../api/relation'
 import { useDebounceFn } from '../../composables/useDebounce'

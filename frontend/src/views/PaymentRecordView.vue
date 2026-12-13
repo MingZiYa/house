@@ -123,8 +123,10 @@
       </div>
     </el-card>
 
-    <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
+    <!-- 新增/编辑：右侧抽屉（无遮罩，下方页面可交互） -->
+    <el-drawer v-model="dialogVisible" :title="dialogTitle" direction="rtl" size="560px"
+               :modal="false" :append-to-body="true" destroy-on-close
+               class="form-drawer" @opened="onDrawerOpened">
       <el-form :model="form" :rules="rules" ref="formRef" label-width="100px">
         <!-- 参保人 -->
         <el-form-item label="参保人" prop="idCard">
@@ -150,22 +152,19 @@
           </div>
         </el-form-item>
 
-        <!-- 缴费年度 -->
-        <el-form-item label="缴费年度" prop="paymentYears">
-          <!-- 新增：checkbox 组，分两行排列 -->
-          <div v-if="!form.recordId">
-            <el-checkbox-group v-model="form.paymentYears" @change="syncByYears">
-              <el-checkbox v-for="y in YEARS" :key="y" :value="y"
-                           :disabled="isYearDisabled(y)"
-                           style="margin-right:16px">{{ y }}年</el-checkbox>
-            </el-checkbox-group>
-          </div>
-          <!-- 编辑：单个固定年度 -->
-          <el-select v-else v-model="form.paymentYear" placeholder="费款年度" style="width:260px">
-            <el-option v-for="y in YEARS" :key="y" :label="y + '年'" :value="y" />
-          </el-select>
+        <!-- 缴费年度（新增/编辑统一用 checkbox 组） -->
+        <el-form-item label="缴费年度">
+          <el-checkbox-group v-model="form.paymentYears" @change="syncByYears"
+                             :max="form.recordId ? 1 : undefined">
+            <el-checkbox v-for="y in YEARS" :key="y" :value="y"
+                         :disabled="isYearDisabled(y)"
+                         style="margin-right:16px">{{ y }}年</el-checkbox>
+          </el-checkbox-group>
           <div v-if="!form.recordId" style="color:#888;font-size:12px;margin-top:4px">
             当前年 <b>{{ NOW_YEAR }}</b> 年，勾选即选；正常缴费=只勾当前年，断档补缴=勾早年
+          </div>
+          <div v-else style="color:#888;font-size:12px;margin-top:4px">
+            编辑时仅限调整单个费款年度
           </div>
         </el-form-item>
 
@@ -242,7 +241,7 @@
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" @click="doSubmit" :loading="submitting">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 某人全部缴费记录弹窗 -->
     <el-dialog v-model="personDialogVisible" :title="`${personDetail.householdName || ''} 的缴费明细`" width="720px">
@@ -360,7 +359,24 @@ const totalAmount = computed(() => {
 const rules = {
   idCard: [{ required: true, message: '请选择参保人', trigger: 'change' }],
   paymentType: [{ required: true, message: '请选择缴费性质', trigger: 'change' }],
-  paymentYears: [{ required: true, type: 'array', message: '请选择缴费年度', trigger: 'change' }],
+  paymentYears: [
+    {
+      type: 'array',
+      validator: (rule, value, callback) => {
+        // 仅新增态必填，编辑态由 paymentYear 包装而来，跳过校验
+        if (!form.recordId) {
+          if (!value || value.length === 0) {
+            callback(new Error('请选择缴费年度'))
+          } else {
+            callback()
+          }
+        } else {
+          callback()
+        }
+      },
+      trigger: 'change'
+    }
+  ],
   payerType: [{ required: true, message: '请选择付款人类型', trigger: 'change' }],
   payChannel: [{ required: true, message: '请选择缴费渠道', trigger: 'change' }]
 }
@@ -553,6 +569,16 @@ async function loadSummary() {
   } catch (e) {}
 }
 
+// ===== 抽屉穿透：drawer append-to-body 后 wrapper 全屏挡点击 =====
+function onDrawerOpened() {
+  setTimeout(() => {
+    const d = document.querySelector('.form-drawer.el-drawer')
+    if (!d || !document.body.contains(d) || !d.parentElement) return
+    d.parentElement.style.pointerEvents = 'none'
+    d.style.pointerEvents = 'auto'
+  }, 50)
+}
+
 // ===== 组别下拉 =====
 async function loadGroups() {
   try {
@@ -580,7 +606,15 @@ function openAdd() {
 
 async function openEdit(row) {
   const r = await http.get('/api/payment/' + row.recordId)
-  const d = r
+  const d = r.data
+
+  // Jackson 默认 LocalDate 序列化成 [y,m,d] 数组，转成前端 el-date-picker 要的 YYYY-MM-DD
+  let payDate = d.payDate || ''
+  if (Array.isArray(payDate)) {
+    const [y, m, day] = payDate
+    payDate = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  }
+
   Object.assign(form, {
     recordId: d.recordId,
     idCard: d.idCard,
@@ -592,10 +626,15 @@ async function openEdit(row) {
     payerName: d.payerName,
     handlerName: d.handlerName,
     payMethod: d.payMethod || '',
-    payChannel: d.payChannel,
-    payDate: d.payDate,
-    remark: d.remark
+    payChannel: d.payChannel || '',
+    payDate,
+    remark: d.remark || '',
+    // 编辑态：把单个 paymentYear 包装成 checkbox 组用的 paymentYears 数组
+    paymentYears: d.paymentYear != null ? [d.paymentYear] : [],
+    perYearAmount: null
   })
+  // 编辑态：缴费性质允许自由选择，不受自动推导锁限制
+  ptLocked.value = false
   dialogTitle.value = '编辑缴费记录'
   dialogVisible.value = true
 }
@@ -605,8 +644,10 @@ async function doSubmit() {
   submitting.value = true
   try {
     if (form.recordId) {
+      // 编辑态优先取 checkbox 组的 paymentYears[0]，兼容老数据的 paymentYear
+      const submitYear = form.paymentYears && form.paymentYears.length > 0 ? form.paymentYears[0] : form.paymentYear
       await http.put(`/api/payment/${form.recordId}`, {
-        paymentType: form.paymentType, paymentYear: form.paymentYear,
+        paymentType: form.paymentType, paymentYear: submitYear,
         payAmount: form.payAmount, payerType: form.payerType, payerName: form.payerName,
         handlerName: form.handlerName, payMethod: form.payMethod, payChannel: form.payChannel, payDate: form.payDate, remark: form.remark
       })
@@ -670,4 +711,5 @@ onMounted(() => {
 .pension-table :deep(.cell) {
   justify-content: center;
 }
+
 </style>

@@ -2,12 +2,16 @@
   <div class="proof-wrap">
     <!-- 顶部工具条 -->
     <div class="top-bar">
-      <h3 class="col-title" style="margin:0">📄 证明开具</h3>
+      <h3 class="col-title" style="margin:0"><el-icon style="margin-right: 6px; vertical-align: -3px;"><DocumentCopy /></el-icon>证明开具</h3>
       <div style="flex:1" />
-      <el-button size="large" @click="tplVisible = true">📋 模板管理</el-button>
-      <el-button type="primary" size="large" @click="openEditor()">➕ 新增证明</el-button>
-      <!-- ========== 同名选择对话框 ========== -->
-    <el-dialog v-model="pickVisible" :title="`🔍 查询到 ${pickList.length} 条匹配人员，请选择`" width="680px">
+      <el-button size="large" @click="tplVisible = true"><el-icon style="margin-right: 4px;"><Document /></el-icon>模板管理</el-button>
+      <el-button type="primary" size="large" @click="openEditor()"><el-icon style="margin-right: 4px;"><Plus /></el-icon>新增证明</el-button>
+    </div>
+
+    <!-- ========== 同名选择对话框 ========== -->
+    <el-drawer v-model="pickVisible" direction="rtl" size="640px" :modal="false" :append-to-body="true"
+               class="pick-drawer" @opened="onDrawerOpened">
+      <template #title><el-icon style="margin-right: 4px;"><Search /></el-icon>查询到 {{ pickList.length }} 条匹配人员，请选择</template>
       <el-table ref="pickTableRef" :data="pickList" highlight-current-row
                 @current-change="onPick" @row-click="onRowClick">
         <el-table-column type="index" width="50" label="#" />
@@ -29,7 +33,7 @@
 
       <!-- 已选人员确认卡片 -->
       <div v-if="pickedRow" class="pick-confirm">
-        <span class="pick-confirm-label">✅ 已选择：</span>
+        <span class="pick-confirm-label"><el-icon style="margin-right: 4px; color: #16a34a;"><Check /></el-icon>已选择：</span>
         <span class="pick-confirm-name">{{ pickedRow.name }}</span>
         <el-tag size="small" style="margin-left:6px">{{ pickedRow.gender || '-' }}</el-tag>
         <el-tag size="small" type="info">{{ pickedRow.group || '-' }}</el-tag>
@@ -43,8 +47,7 @@
           确定选择「{{ pickedRow?.name || '' }}」
         </el-button>
       </template>
-    </el-dialog>
-  </div>
+    </el-drawer>
 
     <!-- 筛选 -->
     <div class="filter-bar">
@@ -80,8 +83,10 @@
     </el-table>
 
     <!-- ========== 编辑模态框 ========== -->
-    <el-dialog v-model="dialogVisible" :title="editing ? '✏️ 编辑证明' : '➕ 新增证明'"
-               width="1280px" top="2vh" destroy-on-close @close="closeDialog">
+    <el-drawer v-model="dialogVisible" direction="rtl" size="72%" :modal="false" :append-to-body="true"
+               :title="editing ? '✏️ 编辑证明' : '➕ 新增证明'"
+               destroy-on-close class="editor-drawer"
+               @opened="onDrawerOpened" @close="closeDialog">
 
       <!-- ① 表单区：人员 + 类型 + 单位 + 日期 -->
       <div class="form-area">
@@ -214,10 +219,12 @@
           <el-button @click="dialogVisible = false">取消</el-button>
         </div>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- ========== 模板管理对话框 ========== -->
-    <el-dialog v-model="tplVisible" title="📋 模板管理" width="760px" destroy-on-close>
+    <el-drawer v-model="tplVisible" direction="rtl" size="700px" :modal="false" :append-to-body="true"
+               destroy-on-close class="tpl-drawer" @opened="onDrawerOpened">
+      <template #title><el-icon style="margin-right: 4px;"><Document /></el-icon>模板管理</template>
       <div style="margin-bottom:10px">
         <el-button type="primary" size="small" @click="openTplEditor()">➕ 新增模板</el-button>
       </div>
@@ -235,10 +242,12 @@
           </template>
         </el-table-column>
       </el-table>
-    </el-dialog>
+    </el-drawer>
 
     <!-- ========== 模板编辑子对话框 ========== -->
-    <el-dialog v-model="tplEditVisible" :title="editingTpl ? '编辑模板' : '新增模板'" width="640px">
+    <el-drawer v-model="tplEditVisible" direction="rtl" size="560px" :modal="false" :append-to-body="true"
+               :title="editingTpl ? '编辑模板' : '新增模板'"
+               class="tpledit-drawer" @opened="onDrawerOpened">
       <el-form label-width="90px">
         <el-form-item label="模板名称">
           <el-input v-model="tplForm.name" placeholder="如：低保证明" />
@@ -274,16 +283,17 @@
         <el-button @click="tplEditVisible = false">取消</el-button>
         <el-button type="primary" @click="saveTpl">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { DocumentCopy, Document, Plus, Search, Check } from '@element-plus/icons-vue'
 import http from '../api/http'
 import { getToken } from '../utils/token'
-import { Document, Packer, Paragraph, TextRun, AlignmentType } from 'docx'
+import { Document as DocxDocument, Packer, Paragraph, TextRun, AlignmentType } from 'docx'
 import { saveAs } from 'file-saver'
 
 // 类型列表
@@ -456,8 +466,21 @@ watch(
         `</div></div>`
     }, 200)
   },
-  { immediate: true }
+  {
+    immediate: true
+  }
 )
+
+// ===== 抽屉穿透：append-to-body 后 wrapper 全屏挡点击 =====
+function onDrawerOpened() {
+  setTimeout(() => {
+    document.querySelectorAll('.pick-drawer.el-drawer, .editor-drawer.el-drawer, .tpl-drawer.el-drawer, .tpledit-drawer.el-drawer').forEach((d) => {
+      if (!document.body.contains(d) || !d.parentElement) return
+      d.parentElement.style.pointerEvents = 'none'
+      d.style.pointerEvents = 'auto'
+    })
+  }, 50)
+}
 
 onMounted(async () => {
   types.value = await http.get('/api/proof/types')
@@ -869,7 +892,7 @@ function exportWord() {
     })
   })
 
-  const doc = new Document({
+  const doc = new DocxDocument({
     styles: {
       default: { document: { run: { font: '宋体', size: 30 } } }
     },
@@ -943,7 +966,7 @@ async function reExportWord(row) {
         children: [new TextRun({ text: line || ' ', font: bodyFont, size: hp(s.body.fontSize) })]
       })
     })
-    const doc = new Document({
+    const doc = new DocxDocument({
       styles: { default: { document: { run: { font: '宋体', size: 30 } } } },
       sections: [{ properties: { page: { margin: { top: 2098, bottom: 1985, left: 1588, right: 1474 } } }, children: [
         new Paragraph({ alignment: ALIGN_MAP[s.title.align] || AlignmentType.CENTER, spacing: { after: px(s.title.marginBottom || 24) },

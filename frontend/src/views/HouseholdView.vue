@@ -97,7 +97,7 @@
           <el-tab-pane v-for="m in DEATH_MODULES" :key="m.key" :name="m.key" :label="`${m.label} (${(death[m.key] || []).length})`">
             <el-table :data="death[m.key]" border stripe size="small" max-height="260">
               <el-table-column type="index" label="#" width="50" />
-              <el-table-column prop="name" label="姓名" width="90" />
+              <el-table-column prop="name" label="姓名" width="90" fixed="left" />
               <el-table-column prop="idCard" label="身份证号" width="180" />
               <el-table-column prop="groupName" label="组别" width="90" />
               <el-table-column prop="deathDate" label="死亡日期" width="120" />
@@ -115,27 +115,28 @@
       <el-skeleton v-if="loading && !rows.length" :rows="6" animated class="tbl-skeleton" />
       <el-table v-else class="center-table" :data="rows" border stripe v-loading="loading" max-height="calc(100vh - 220px)">
         <el-table-column type="index" label="序号" width="70" fixed="left" :index="(i) => (query.page - 1) * query.size + i + 1" />
-        <el-table-column prop="householdNo" label="户主" width="100">
+        <el-table-column prop="householdNo" label="户主" width="100" fixed="left">
           <template #default="{ row }">
-            <span class="copy-cell head-cell" :title="'户号：' + (row.householdNo || '')">
+            <span class="head-cell" :title="'户号：' + (row.householdNo || '')">
               <span class="head-name" @dblclick="goOverview(row)" title="双击查看一户通">{{ row.headName || '—' }}</span>
-              <span v-if="row.householdNo" class="cp-btn"
-                    :class="{ 'cp-done': copied['hn:' + row.id] }"
-                    :title="copied['hn:' + row.id] ? '已复制户号' : '复制户号 ' + row.householdNo"
-                    @click="copyVal('hn:' + row.id, row.householdNo)">
-                {{ copied['hn:' + row.id] ? '✅' : '📋' }}
-              </span>
+              <el-tooltip v-if="row.householdNo" :content="copied['hn:' + row.id] ? '已复制户号' : '复制户号 ' + row.householdNo" placement="top">
+                <el-button link size="small" class="copy-btn" @click="copyVal('hn:' + row.id, row.householdNo)">
+                  <el-icon><CopyDocument /></el-icon>
+                </el-button>
+              </el-tooltip>
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="姓名" width="90" />
-        <el-table-column prop="idCard" label="身份证号" width="180">
+        <el-table-column prop="name" label="姓名" width="90" fixed="left" />
+        <el-table-column prop="idCard" label="身份证号" width="190">
           <template #default="{ row }">
             <span class="copy-cell">
               {{ row.idCard }}
-              <span v-if="row.idCard" class="cp-btn" :class="{ 'cp-done': copied['id:' + row.id] }"
-                    :title="copied['id:' + row.id] ? '已复制到剪贴板' : '复制身份证号'"
-                    @click="copyVal('id:' + row.id, row.idCard)">{{ copied['id:' + row.id] ? '✅' : '📋' }}</span>
+              <el-tooltip v-if="row.idCard" :content="copied['id:' + row.id] ? '已复制到剪贴板' : '复制身份证号'" placement="top">
+                <el-button link size="small" class="copy-btn" @click="copyVal('id:' + row.id, row.idCard)">
+                  <el-icon><CopyDocument /></el-icon>
+                </el-button>
+              </el-tooltip>
             </span>
           </template>
         </el-table-column>
@@ -158,9 +159,11 @@
                       @click="canEdit && openPhone(row)">{{ row.phone }}</el-tag>
               <span v-else :class="canEdit ? 'clickable phone-empty' : 'phone-empty'"
                     @click="canEdit && openPhone(row)">—</span>
-              <span v-if="row.phone" class="cp-btn" :class="{ 'cp-done': copied['ph:' + row.id] }"
-                    :title="copied['ph:' + row.id] ? '已复制到剪贴板' : '复制手机号'"
-                    @click.stop="copyVal('ph:' + row.id, row.phone)">{{ copied['ph:' + row.id] ? '✅' : '📋' }}</span>
+              <el-tooltip v-if="row.phone" :content="copied['ph:' + row.id] ? '已复制到剪贴板' : '复制手机号'" placement="top">
+                <el-button link size="small" class="copy-btn" @click.stop="copyVal('ph:' + row.id, row.phone)">
+                  <el-icon><CopyDocument /></el-icon>
+                </el-button>
+              </el-tooltip>
             </span>
           </template>
         </el-table-column>
@@ -263,7 +266,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Link, Download, Upload, Document, Search, HomeFilled, Warning } from '@element-plus/icons-vue'
+import { Plus, Link, Download, Upload, Document, Search, HomeFilled, Warning, CopyDocument } from '@element-plus/icons-vue'
 import * as api from '../api/household'
 import { download } from '../api/http'
 import { useDebounceFn } from '../composables/useDebounce'
@@ -273,6 +276,7 @@ import KwBanner from '../components/KwBanner.vue'
 import HouseholdFormDialog from '../components/household/HouseholdFormDialog.vue'
 import FamilyRelationDialog from '../components/household/FamilyRelationDialog.vue'
 import RelationQueryDialog from '../components/household/RelationQueryDialog.vue'
+import ImportResultDialog from '../components/ImportResultDialog.vue'
 import { getDeathWarnings } from '../api/warning'
 import { can } from '../composables/usePerm'
 
@@ -369,6 +373,8 @@ const DEATH_MODULES = [
 const death = reactive({ dibao: [], tekun: [], disability: [], subsidy: [], gaoling: [], pension: [] })
 const deathTab = ref('dibao')
 const deathOpen = ref(false)
+const importDialog = ref(false)
+const importResult = ref(null)
 const deathTotal = computed(() => DEATH_MODULES.reduce((s, m) => s + (death[m.key] || []).length, 0))
 async function loadDeath() {
   try {
@@ -656,8 +662,16 @@ async function copyVal(key, text) {
 .wg-foot { margin-top: 6px; padding: 8px 10px; background: #fef3c7; border-radius: 8px; }
 .wg-body code { background: rgba(15,23,42,.06); padding: 1px 6px; border-radius: 4px; font-size: 12px; color: #0f172a; }
 .copy-cell { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-.cp-btn { opacity: 0; cursor: pointer; font-size: 13px; line-height: 1; user-select: none; transition: opacity .15s; }
-.copy-cell:hover .cp-btn { opacity: .7; }
-.cp-btn:hover { opacity: 1; }
-.cp-btn.cp-done { color: #16a34a; opacity: 1; }
+.copy-btn:deep(.el-icon) { font-size: 13px; width: 13px; height: 13px; }
+.copy-btn {
+  padding: 2px 5px !important; margin-left: 2px !important;
+  color: #94a3b8 !important; border-radius: 4px !important;
+  transition: all 0.15s !important; opacity: 0;
+}
+.copy-cell:hover .copy-btn { opacity: 0.7; }
+.head-cell:hover .copy-btn { opacity: 0.7; }
+.copy-btn:hover {
+  color: #1d4ed8 !important; background: #eff6ff !important;
+  opacity: 1 !important; transform: scale(1.12);
+}
 </style>

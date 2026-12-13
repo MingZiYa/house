@@ -67,6 +67,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Search } from '@element-plus/icons-vue'
 import * as api from '../../api/household'
 import * as relApi from '../../api/relation'
 

@@ -13,11 +13,12 @@ const app = createApp(App)
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 
-// 全局注册 Element Plus 图标：模板里可直接写 <el-icon><User /></el-icon>
-// 避免每个文件都 import 一遍 40+ 个图标
-Object.entries(ElIcons).forEach(([name, comp]) => {
-  if (name.endsWith('Icon') || typeof comp === 'object') app.component(name, comp)
-})
+// 全局注册 EP 图标，排除少数与浏览器原生/DOM 冲突的名字
+// （File=原生 File 类, Image=document.createElement('img'), Select/Dropdown 被 EP 内部占用）
+const ICON_BLACKLIST = new Set(['File', 'Select', 'Dropdown'])
+for (const [name, comp] of Object.entries(ElIcons)) {
+  if (!ICON_BLACKLIST.has(name)) app.component(name, comp)
+}
 
 // 注册为全局属性：各视图**模板**可直接写 sexOf(row.idCard) / ageOf(row.idCard)，无需 import。
 // 注意：globalProperties 只在模板里可解析，<script setup> 里要用必须 import（见 EmploymentView）

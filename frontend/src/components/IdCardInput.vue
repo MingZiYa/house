@@ -10,17 +10,19 @@
       @update:model-value="$emit('update:modelValue', $event)"
     />
     <el-tooltip :content="tipText" placement="top" :show-after="200">
-      <button type="button" class="copy-btn"
-              :class="{ 'is-copied': copied, 'is-disabled': !modelValue }"
-              :aria-label="btnTitle" @click="copy">
-        <span class="copy-ico">{{ copied ? '✅' : '📋' }}</span>
-      </button>
+      <el-button link size="small" class="copy-btn"
+                 :class="{ 'is-copied': copied }"
+                 :disabled="!modelValue"
+                 :aria-label="btnTitle" @click="copy">
+        <el-icon><CopyDocument /></el-icon>
+      </el-button>
     </el-tooltip>
   </div>
 </template>
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { CopyDocument } from '@element-plus/icons-vue'
 import { checkAlive } from '../api/household'
 
 const props = defineProps({
@@ -117,27 +119,29 @@ watch(() => [props.modelValue, props.guard], ([v, g]) => {
 <style scoped>
 .idi { display: flex; align-items: center; gap: 6px; width: 100%; }
 .idi-input { flex: 1 1 auto; min-width: 0; }
+.idi-input { flex: 1 1 auto; min-width: 0; }
+.copy-btn:deep(.el-icon) { font-size: 14px; width: 14px; height: 14px; }
 .copy-btn {
   flex: 0 0 auto;
-  width: 32px; height: 32px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid #cbd5e1; border-radius: 6px;
-  background: #fff; color: #475569; cursor: pointer;
-  transition: background .18s, color .18s, border-color .18s, transform .12s;
+  padding: 4px 6px !important;
+  color: #94a3b8 !important;
+  border-radius: 6px !important;
+  transition: all 0.15s !important;
 }
-.copy-btn:hover:not(.is-disabled) { background: #f1f5f9; border-color: #94a3b8; color: #0f172a; }
-.copy-btn:active:not(.is-disabled) { transform: scale(.94); }
-.copy-btn.is-disabled { opacity: .35; cursor: not-allowed; }
+.copy-btn:hover:not(.is-disabled) {
+  color: #1d4ed8 !important;
+  background: #eff6ff !important;
+  transform: scale(1.12);
+}
+.copy-btn:active:not(.is-disabled) { transform: scale(0.94); }
+.copy-btn.is-disabled { opacity: 0.35 !important; cursor: not-allowed; }
 .copy-btn.is-copied {
-  background: #dcfce7;
-  border-color: #86efac;
-  color: #15803d;
-  animation: pop .28s ease;
+  color: #16a34a !important;
+  animation: pop 0.28s ease;
 }
-.copy-ico { font-size: 14px; line-height: 1; }
 @keyframes pop {
-  0%   { transform: scale(1); }
-  45%  { transform: scale(1.15); }
+  0% { transform: scale(1); }
+  45% { transform: scale(1.25); }
   100% { transform: scale(1); }
 }
 </style>

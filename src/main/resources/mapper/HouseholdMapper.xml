@@ -548,4 +548,16 @@
         </if>
     </sql>
 
+    <!-- 新生儿档案待完善预警：household 表里 status='新生儿' 的记录 -->
+    <select id="countNewbornIncomplete" resultType="long">
+        SELECT COUNT(*) FROM household WHERE status = '新生儿'
+    </select>
+
+    <select id="findNewbornIncomplete" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM household
+        WHERE status = '新生儿'
+        ORDER BY birth_date DESC
+    </select>
+
 </mapper>

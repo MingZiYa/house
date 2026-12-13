@@ -329,10 +329,10 @@ const router = useRouter()
 const scheduleSearch = useDebounceFn(() => { query.page = 1; reload() }, 350)
 
 const statItems = computed(() => [
-  { label: query.latestOnly ? '参保人（最新年度）' : '医保记录', value: summary.value.count, icon: '🗂️', unit: query.latestOnly ? '人' : '条' },
-  { label: '正常参保', value: summary.value.activeCount, icon: '✅', unit: '条' },
-  { label: '缴费合计', value: summary.value.paymentTotal, icon: '💰', unit: '元' },
-  { label: '政府补贴合计', value: summary.value.subsidyTotal, icon: '🏥', unit: '元' }
+  { label: query.latestOnly ? '参保人（最新年度）' : '医保记录', value: summary.value.count, icon: 'Folder', unit: query.latestOnly ? '人' : '条' },
+  { label: '正常参保', value: summary.value.activeCount, icon: 'Select', unit: '条' },
+  { label: '缴费合计', value: summary.value.paymentTotal, icon: 'Wallet', unit: '元' },
+  { label: '政府补贴合计', value: summary.value.subsidyTotal, icon: 'FirstAidKit', unit: '元' }
 ])
 
 /* ========== 参保/缴费曲线：默认收起，展开时才首次请求 ========== */
