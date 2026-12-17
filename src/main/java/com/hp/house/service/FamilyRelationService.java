@@ -34,8 +34,8 @@ public class FamilyRelationService {
         boolean male = "男".equals(g);
         switch (rel) {
             case "配偶": return "配偶";
-            case "子": case "女":           return male ? "父" : "母";
-            case "父": case "母":           return male ? "子" : "女";
+            case "子": case "女":           return male ? "父亲" : "母亲";
+            case "父亲": case "母亲":       return male ? "子" : "女";
             case "哥": case "姐":           return male ? "弟" : "妹";
             case "弟": case "妹":           return male ? "哥" : "姐";
             case "祖父": case "祖母":       return male ? "孙子" : "孙女";
@@ -47,7 +47,7 @@ public class FamilyRelationService {
             case "公公": case "婆婆":       return "儿媳";
             case "岳父": case "岳母":       return "女婿";
             // 存量粗粒度值：能用性别细化的就细化
-            case "子女":                     return male ? "父" : "母";
+            case "子女":                     return male ? "父亲" : "母亲";
             case "父母":                     return male ? "子" : "女";
             case "兄弟姐妹": case "祖孙":   return rel;
             default:                         return rel;   // 其他
@@ -191,7 +191,7 @@ public class FamilyRelationService {
         // 方向：rel 表示「b 是 a 的 rel」
         if ("子".equals(rel) || "女".equals(rel)) {
             parent = aIdCard; newChild = bIdCard;
-        } else if ("父".equals(rel) || "母".equals(rel)) {
+        } else if ("父亲".equals(rel) || "母亲".equals(rel)) {
             parent = bIdCard; newChild = aIdCard;
         } else {
             return;

@@ -758,6 +758,9 @@ public class MedicalInsuranceService {
     @Transactional
     public Map<String, Object> importFromExcel(MultipartFile file) throws IOException {
         List<String> errors = new ArrayList<>();
+        // 覆盖/跳过/拒绝的具体明细（截断 50 条，避免前端弹窗炸了）
+        List<Map<String, String>> overwriteList = new ArrayList<>();
+        List<Map<String, String>> skipList = new ArrayList<>();
         int total = 0, inserted = 0, updated = 0, skipped = 0, failed = 0;
         // 本次导入涉及的身份证（去重）：联动重算攒到循环结束后统一做，不再逐行触发
         Set<String> touched = new LinkedHashSet<>();
@@ -786,6 +789,9 @@ public class MedicalInsuranceService {
                 if (idCard == null || idCard.trim().isEmpty()) continue;
                 total++;
 
+                // 读取展示用字段（name 不写入 m，m 只存医保业务字段）
+                String excelName = cellString(row.getCell(intOrNeg(col.get("姓名"))));
+
                 MedicalInsurance m = new MedicalInsurance();
                 m.setIdCard(idCard.trim());
                 // Excel 空值自动补默认值（只补空、不覆盖已填）
@@ -807,9 +813,45 @@ public class MedicalInsuranceService {
 
                 try {
                     WriteResult wr = writeWithPriority(m);
-                    if (wr == WriteResult.INSERTED) { inserted++; touched.add(m.getIdCard()); }
-                    else if (wr == WriteResult.OVERWRITTEN) { updated++; touched.add(m.getIdCard()); }
-                    else { skipped++; }
+                    if (wr == WriteResult.INSERTED) {
+                        inserted++; touched.add(m.getIdCard());
+                    } else if (wr == WriteResult.OVERWRITTEN) {
+                        updated++; touched.add(m.getIdCard());
+                        if (overwriteList.size() < 50) {
+                            Map<String, String> item = new LinkedHashMap<>();
+                            item.put("lineNo", String.valueOf(lineNo));
+                            item.put("idCard", idCard.trim());
+                            item.put("name", excelName != null ? excelName.trim() : "");
+                            item.put("year", excelYear != null ? excelYear.trim() : "");
+                            item.put("type", excelType != null ? excelType.trim() : "");
+                            item.put("reason", "同年度已有参保记录，已用新值覆盖");
+                            overwriteList.add(item);
+                        }
+                    } else if (wr == WriteResult.REJECTED) {
+                        skipped++;
+                        if (skipList.size() < 50) {
+                            Map<String, String> item = new LinkedHashMap<>();
+                            item.put("lineNo", String.valueOf(lineNo));
+                            item.put("idCard", idCard.trim());
+                            item.put("name", excelName != null ? excelName.trim() : "");
+                            item.put("year", excelYear != null ? excelYear.trim() : "");
+                            item.put("type", excelType != null ? excelType.trim() : "");
+                            item.put("reason", "当年已有居民医保，职工医保不得覆盖居民");
+                            skipList.add(item);
+                        }
+                    } else {
+                        skipped++;
+                        if (skipList.size() < 50) {
+                            Map<String, String> item = new LinkedHashMap<>();
+                            item.put("lineNo", String.valueOf(lineNo));
+                            item.put("idCard", idCard.trim());
+                            item.put("name", excelName != null ? excelName.trim() : "");
+                            item.put("year", excelYear != null ? excelYear.trim() : "");
+                            item.put("type", excelType != null ? excelType.trim() : "");
+                            item.put("reason", "写入失败（可能是数据库唯一键冲突）");
+                            skipList.add(item);
+                        }
+                    }
                 } catch (Exception ex) {
                     failed++;
                     if (errors.size() < 30) errors.add("第" + lineNo + "行（" + idCard + "）：" + ex.getMessage());
@@ -830,7 +872,16 @@ public class MedicalInsuranceService {
         }
 
         Map<String, Object> r = new HashMap<>();
-        r.put("total", total); r.put("inserted", inserted); r.put("updated", updated); r.put("skipped", skipped); r.put("failed", failed); r.put("errors", errors);
+        r.put("total", total);
+        r.put("inserted", inserted);
+        r.put("updated", updated);
+        r.put("skipped", skipped);
+        r.put("failed", failed);
+        r.put("errors", errors);
+        r.put("overwriteTotal", updated);
+        r.put("overwriteList", overwriteList);
+        r.put("skipTotal", skipped);
+        r.put("skipList", skipList);
         return r;
     }
 

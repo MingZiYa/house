@@ -10,31 +10,71 @@
         <div class="stat-item fail" v-if="failCount > 0"><span class="num">{{ failCount }}</span><span class="lbl">失败</span></div>
       </div>
 
-      <!-- 错误明细 -->
-      <div v-if="errors.length" class="err-block">
+      <!-- 被覆盖人员 -->
+      <div v-if="overwriteList.length" class="err-block">
         <div class="err-hdr">
-          <span>错误明细</span>
-          <span class="err-sub">共 {{ errors.length }} 条，最多展示 30 条</span>
+          <span style="color: #2563eb;">🔄 被覆盖的人员</span>
+          <span class="err-sub">共 {{ overwriteTotal }} 人{{ overwriteTotal > overwriteList.length ? '，展示前 ' + overwriteList.length + ' 条' : '' }}</span>
         </div>
-        <el-table :data="errors" border stripe size="small" max-height="300">
+        <el-table :data="overwriteList" border stripe size="small" max-height="220">
           <el-table-column type="index" label="#" width="50" align="center" />
-          <el-table-column prop="lineNo" label="行号" width="80" align="center">
-            <template #default="{ row }">{{ row.lineNo || '—' }}</template>
-          </el-table-column>
-          <el-table-column prop="idCard" label="身份证" width="180">
-            <template #default="{ row }">{{ row.idCard || '—' }}</template>
-          </el-table-column>
-          <el-table-column prop="name" label="姓名" width="100">
-            <template #default="{ row }">{{ row.name || '—' }}</template>
-          </el-table-column>
-          <el-table-column prop="reason" label="错误原因" min-width="260">
-            <template #default="{ row }">
-              <span class="err-msg">{{ row.reason }}</span>
-            </template>
+          <el-table-column prop="lineNo" label="行号" width="70" align="center" />
+          <el-table-column prop="idCard" label="身份证" width="170" />
+          <el-table-column prop="name" label="姓名" width="90" />
+          <el-table-column prop="year" label="年度" width="90" />
+          <el-table-column prop="type" label="险种" width="120" />
+          <el-table-column prop="reason" label="说明" min-width="200">
+            <template #default="{ row }"><span class="upd-msg">{{ row.reason }}</span></template>
           </el-table-column>
         </el-table>
       </div>
-      <div v-else class="no-err"><el-icon style="margin-right: 4px; color: #16a34a;"><Check /></el-icon>无错误行</div>
+
+      <!-- 被跳过人员 -->
+      <div v-if="skipList.length" class="err-block">
+        <div class="err-hdr">
+          <span style="color: #ca8a04;">⚠ 被跳过的人员</span>
+          <span class="err-sub">共 {{ skipTotal }} 人{{ skipTotal > skipList.length ? '，展示前 ' + skipList.length + ' 条' : '' }}</span>
+        </div>
+        <el-table :data="skipList" border stripe size="small" max-height="220">
+          <el-table-column type="index" label="#" width="50" align="center" />
+          <el-table-column prop="lineNo" label="行号" width="70" align="center" />
+          <el-table-column prop="idCard" label="身份证" width="170" />
+          <el-table-column prop="name" label="姓名" width="90" />
+          <el-table-column prop="year" label="年度" width="90" />
+          <el-table-column prop="type" label="险种" width="120" />
+          <el-table-column prop="reason" label="原因" min-width="240">
+            <template #default="{ row }"><span class="skip-msg">{{ row.reason }}</span></template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <!-- 错误明细 -->
+      <div v-if="errors.length" class="err-block">
+        <div class="err-hdr">
+          <span style="color: #dc2626;">❌ 错误明细</span>
+          <span class="err-sub">共 {{ errors.length }} 条，最多展示 30 条</span>
+        </div>
+        <el-table :data="errors" border stripe size="small" max-height="220">
+          <el-table-column type="index" label="#" width="50" align="center" />
+          <el-table-column prop="lineNo" label="行号" width="70" align="center">
+            <template #default="{ row }">{{ row.lineNo || '—' }}</template>
+          </el-table-column>
+          <el-table-column prop="idCard" label="身份证" width="170">
+            <template #default="{ row }">{{ row.idCard || '—' }}</template>
+          </el-table-column>
+          <el-table-column prop="name" label="姓名" width="90">
+            <template #default="{ row }">{{ row.name || '—' }}</template>
+          </el-table-column>
+          <el-table-column prop="reason" label="错误原因" min-width="240">
+            <template #default="{ row }"><span class="err-msg">{{ row.reason }}</span></template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <!-- 全部干净 -->
+      <div v-if="!overwriteList.length && !skipList.length && !errors.length" class="no-err">
+        <el-icon style="margin-right: 4px; color: #16a34a;"><Check /></el-icon>无错误行
+      </div>
     </div>
     <template #footer>
       <el-button @click="visible = false">关闭</el-button>
@@ -59,6 +99,12 @@ const dialogVisible = computed({
 })
 
 const failCount = computed(() => props.result?.failed ?? props.result?.errors?.length ?? 0)
+
+// 覆盖/跳过名单（后端返回 List<Map>，已截断 50）
+const overwriteList = computed(() => props.result?.overwriteList || [])
+const overwriteTotal = computed(() => props.result?.overwriteTotal ?? overwriteList.value.length)
+const skipList = computed(() => props.result?.skipList || [])
+const skipTotal = computed(() => props.result?.skipTotal ?? skipList.value.length)
 
 // 后端 errors 可能是 String[]（老格式 "第X行：原因"）或 Object[]（新格式 {lineNo, idCard, name, reason}）
 const errors = computed(() => {
@@ -98,5 +144,7 @@ const errors = computed(() => {
 .err-hdr { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; color: #475569; }
 .err-sub { font-weight: 400; font-size: 12px; color: #94a3b8; }
 .err-msg { color: #b91c1c; font-size: 13px; }
+.upd-msg { color: #1d4ed8; font-size: 13px; }
+.skip-msg { color: #a16207; font-size: 13px; }
 .no-err { padding: 24px; text-align: center; color: #16a34a; font-size: 14px; }
 </style>

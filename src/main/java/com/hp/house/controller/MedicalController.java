@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 医保信息控制器
@@ -427,18 +428,30 @@ public class MedicalController {
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("医保导入模板");
 
-            CellStyle headerStyle = workbook.createCellStyle();
-            Font headerFont = workbook.createFont();
+            // 普通表头：浅蓝背景 + 加粗黑字
+            org.apache.poi.xssf.usermodel.XSSFCellStyle headerStyle = (org.apache.poi.xssf.usermodel.XSSFCellStyle) workbook.createCellStyle();
+            org.apache.poi.xssf.usermodel.XSSFFont headerFont = (org.apache.poi.xssf.usermodel.XSSFFont) workbook.createFont();
             headerFont.setBold(true);
             headerStyle.setFont(headerFont);
-            headerStyle.setFillForegroundColor(IndexedColors.LIGHT_BLUE.getIndex());
+            headerStyle.setFillForegroundColor(new org.apache.poi.xssf.usermodel.XSSFColor(new byte[]{(byte)0xBD, (byte)0xE7, (byte)0xFD}, null));
             headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            // 必填字段表头：红色背景 + 加粗黑字（醒目提醒）
+            org.apache.poi.xssf.usermodel.XSSFCellStyle redHeaderStyle = (org.apache.poi.xssf.usermodel.XSSFCellStyle) workbook.createCellStyle();
+            org.apache.poi.xssf.usermodel.XSSFFont redFont = (org.apache.poi.xssf.usermodel.XSSFFont) workbook.createFont();
+            redFont.setBold(true);
+            redHeaderStyle.setFont(redFont);
+            redHeaderStyle.setFillForegroundColor(new org.apache.poi.xssf.usermodel.XSSFColor(new byte[]{(byte)0xFF, 0x00, 0x00}, null));
+            redHeaderStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            // 必填列的 index：身份证号=1, 参保日期=4, 缴费金额=7
+            Set<Integer> requiredCols = Set.of(1, 4, 7);
 
             Row headerRow = sheet.createRow(0);
             for (int i = 0; i < MEDICAL_HEADERS.length; i++) {
                 Cell cell = headerRow.createCell(i);
                 cell.setCellValue(MEDICAL_HEADERS[i]);
-                cell.setCellStyle(headerStyle);
+                cell.setCellStyle(requiredCols.contains(i) ? redHeaderStyle : headerStyle);
             }
 
             Row sample = sheet.createRow(1);
