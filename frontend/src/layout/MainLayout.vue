@@ -277,7 +277,8 @@ const MENUS = [
   { path: '/help',           icon: 'Reading',        label: '使用帮助',      theme: { primary: '#667eea', dark: '#4c51bf' } },
 
   { path: '/ext-yibao',      icon: 'Link',           label: '医保服务平台',  external: true, href: 'https://pss.ybj.hunan.gov.cn/hsa-gw/#/login', theme: { primary: '#0891b2', dark: '#0e7490' } },
-  { path: '/ext-renshe',     icon: 'OfficeBuilding', label: '人社服务平台',  external: true, href: 'https://ggfw.rst.hunan.gov.cn/neaf-base/#/login', theme: { primary: '#f97316', dark: '#ea580c' } }
+  { path: '/ext-renshe',     icon: 'OfficeBuilding', label: '人社服务平台',  external: true, href: 'https://ggfw.rst.hunan.gov.cn/neaf-base/#/login', theme: { primary: '#f97316', dark: '#ea580c' } },
+  { path: '/ext-dangjian',   icon: 'Flag',           label: '党建基层治理',  external: true, href: 'https://zqsq.mca.gov.cn/CAFP/LEAP/Login/00/CAFP/Login.html', theme: { primary: '#dc2626', dark: '#b91c1c' } },
 ]
 
 // 侧栏分区（按民政/社保业务域分组）
@@ -292,7 +293,7 @@ const GROUPS = [
   { label: '数据统计',     icon: 'DataAnalysis',  items: ['/social-analysis', '/distribution-analysis'] },
   { label: '便民工具',     icon: 'Tools',         items: ['/proof', '/help'] },
   { label: '系统管理',     icon: 'Lock',          items: ['/users', '/access', '/data-check'] },
-  { label: '外部系统',     icon: 'Link',          items: ['/ext-yibao', '/ext-renshe'] }
+  { label: '外部系统',     icon: 'Link',          items: ['/ext-yibao', '/ext-renshe', '/ext-dangjian'] }
 ]
 
 // ===== 菜单选择 =====

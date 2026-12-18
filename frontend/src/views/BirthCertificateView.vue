@@ -59,6 +59,10 @@
           </el-form-item>
         </el-form>
         <div class="fbar-actions">
+          <el-button :icon="Document" @click="handleTemplate">模板</el-button>
+          <el-upload :show-file-list="false" :http-request="handleImport" accept=".xlsx,.xls">
+            <el-button :icon="Upload">导入</el-button>
+          </el-upload>
           <el-button :icon="Download" @click="handleExport">导出Excel</el-button>
           <el-button type="success" :icon="Plus" @click="openAdd">新增新生儿</el-button>
         </div>
@@ -249,16 +253,19 @@
         <el-button @click="pickerVisible = false">关闭</el-button>
       </template>
     </el-dialog>
+    <!-- 导入结果弹窗 -->
+    <ImportResultDialog v-model:visible="importDialog" :result="importResult" @reload="reload" />
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search, Download } from '@element-plus/icons-vue'
+import { Plus, Search, Download, Upload, Document } from '@element-plus/icons-vue'
 import * as birthApi from '../api/birth'
 import * as hhApi from '../api/household'
 import { useDebounceFn } from '../composables/useDebounce'
+import ImportResultDialog from '../components/ImportResultDialog.vue'
 
 // ========== 状态 ==========
 const loading = ref(false)
@@ -413,6 +420,18 @@ async function doDelete(row) {
     ElMessage.success('删除成功')
     reload()
   } catch { /* http.js 已弹错 */ }
+}
+
+// ========== 导入 ==========
+const importDialog = ref(false)
+const importResult = ref(null)
+function handleTemplate() { birthApi.templateBirth() }
+async function handleImport(opt) {
+  const fd = new FormData(); fd.append('file', opt.file)
+  const res = await birthApi.importBirth(fd)
+  importResult.value = res
+  importDialog.value = true
+  reload()
 }
 
 // ========== 通用居民选择器 ==========

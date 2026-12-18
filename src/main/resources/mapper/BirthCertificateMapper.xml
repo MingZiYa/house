@@ -49,6 +49,25 @@
         FROM birth_certificate WHERE id = #{id}
     </select>
 
+    <select id="findByBirthNo" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM birth_certificate WHERE birth_no = #{birthNo} LIMIT 1
+    </select>
+
+    <select id="findByIdCard" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM birth_certificate WHERE id_card = #{idCard} LIMIT 1
+    </select>
+
+    <select id="findByHouseholdNoAndNameAndBirth" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM birth_certificate
+        WHERE household_no = #{householdNo}
+          AND child_name = #{childName}
+          AND birth_date = #{birthDate}
+        LIMIT 1
+    </select>
+
     <select id="findByConditions" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         <include refid="Find_From"/>

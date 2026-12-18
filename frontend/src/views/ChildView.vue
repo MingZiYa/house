@@ -44,7 +44,7 @@
           <el-button type="success" :icon="Plus" v-perm="'biz:add'" @click="openInsert">新增儿童档案</el-button>
           <el-button :icon="Download" v-perm="'sys:export'" @click="doExport">导出</el-button>
           <el-button :icon="Document" v-perm="'sys:template'" @click="doTemplate">模板</el-button>
-          <el-upload v-perm="'sys:import'" :show-file-list="false" :http-request="doImport" accept=".xlsx,.xls"><el-button :icon="Upload">导入</el-button></el-upload>
+          <el-upload :show-file-list="false" :http-request="doImport" accept=".xlsx,.xls"><el-button :icon="Upload">导入</el-button></el-upload>
           <el-button :icon="Refresh" v-perm="'sys:recalc'" @click="doRecalc">标签对账</el-button>
         </div>
       </div>

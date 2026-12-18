@@ -813,6 +813,15 @@ public class MedicalInsuranceService {
 
                 try {
                     WriteResult wr = writeWithPriority(m);
+                    // 展示用：Excel 没填的字段反查数据库补齐
+                    String finalName = !isBlank(excelName) ? excelName.trim() : "";
+                    String finalYear = !isBlank(excelYear) ? excelYear.trim() : businessYear.get();
+                    String finalType = !isBlank(excelType) ? excelType.trim() : "居民医保";
+                    if (finalName.isEmpty()) {
+                        Household hh = householdMapper.findByIdCard(idCard.trim());
+                        if (hh != null) finalName = hh.getName() != null ? hh.getName() : "";
+                    }
+
                     if (wr == WriteResult.INSERTED) {
                         inserted++; touched.add(m.getIdCard());
                     } else if (wr == WriteResult.OVERWRITTEN) {
@@ -821,9 +830,9 @@ public class MedicalInsuranceService {
                             Map<String, String> item = new LinkedHashMap<>();
                             item.put("lineNo", String.valueOf(lineNo));
                             item.put("idCard", idCard.trim());
-                            item.put("name", excelName != null ? excelName.trim() : "");
-                            item.put("year", excelYear != null ? excelYear.trim() : "");
-                            item.put("type", excelType != null ? excelType.trim() : "");
+                            item.put("name", finalName);
+                            item.put("year", finalYear);
+                            item.put("type", finalType);
                             item.put("reason", "同年度已有参保记录，已用新值覆盖");
                             overwriteList.add(item);
                         }
@@ -833,9 +842,9 @@ public class MedicalInsuranceService {
                             Map<String, String> item = new LinkedHashMap<>();
                             item.put("lineNo", String.valueOf(lineNo));
                             item.put("idCard", idCard.trim());
-                            item.put("name", excelName != null ? excelName.trim() : "");
-                            item.put("year", excelYear != null ? excelYear.trim() : "");
-                            item.put("type", excelType != null ? excelType.trim() : "");
+                            item.put("name", finalName);
+                            item.put("year", finalYear);
+                            item.put("type", finalType);
                             item.put("reason", "当年已有居民医保，职工医保不得覆盖居民");
                             skipList.add(item);
                         }
@@ -845,9 +854,9 @@ public class MedicalInsuranceService {
                             Map<String, String> item = new LinkedHashMap<>();
                             item.put("lineNo", String.valueOf(lineNo));
                             item.put("idCard", idCard.trim());
-                            item.put("name", excelName != null ? excelName.trim() : "");
-                            item.put("year", excelYear != null ? excelYear.trim() : "");
-                            item.put("type", excelType != null ? excelType.trim() : "");
+                            item.put("name", finalName);
+                            item.put("year", finalYear);
+                            item.put("type", finalType);
                             item.put("reason", "写入失败（可能是数据库唯一键冲突）");
                             skipList.add(item);
                         }

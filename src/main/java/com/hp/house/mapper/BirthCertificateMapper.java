@@ -12,6 +12,18 @@ public interface BirthCertificateMapper {
 
     BirthCertificate findById(@Param("id") Long id);
 
+    /** 按出生证号查找（导入时查重用） */
+    BirthCertificate findByBirthNo(@Param("birthNo") String birthNo);
+
+    /** 按身份证号查找 */
+    BirthCertificate findByIdCard(@Param("idCard") String idCard);
+
+    /** 兜底查重：户号 + 姓名 + 出生日期 */
+    BirthCertificate findByHouseholdNoAndNameAndBirth(
+            @Param("householdNo") String householdNo,
+            @Param("childName") String childName,
+            @Param("birthDate") java.time.LocalDate birthDate);
+
     List<BirthCertificate> findByConditions(
         @Param("keyword") String keyword,
         @Param("group") String group,

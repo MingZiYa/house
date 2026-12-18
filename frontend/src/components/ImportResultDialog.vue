@@ -77,7 +77,7 @@
       </div>
     </div>
     <template #footer>
-      <el-button @click="visible = false">关闭</el-button>
+      <el-button @click="emit('update:visible', false)">关闭</el-button>
       <el-button type="primary" @click="$emit('reload')">刷新列表</el-button>
     </template>
   </el-dialog>
@@ -101,9 +101,24 @@ const dialogVisible = computed({
 const failCount = computed(() => props.result?.failed ?? props.result?.errors?.length ?? 0)
 
 // 覆盖/跳过名单（后端返回 List<Map>，已截断 50）
-const overwriteList = computed(() => props.result?.overwriteList || [])
+// 兼容两种后端字段：医保 year/type，新生儿 category/status
+const overwriteList = computed(() => {
+  const raw = props.result?.overwriteList || []
+  return raw.map(r => ({
+    ...r,
+    year: r.year || r.annualYear || '',
+    type: r.type || r.category || '',
+  }))
+})
 const overwriteTotal = computed(() => props.result?.overwriteTotal ?? overwriteList.value.length)
-const skipList = computed(() => props.result?.skipList || [])
+const skipList = computed(() => {
+  const raw = props.result?.skipList || []
+  return raw.map(r => ({
+    ...r,
+    year: r.year || r.annualYear || '',
+    type: r.type || r.category || '',
+  }))
+})
 const skipTotal = computed(() => props.result?.skipTotal ?? skipList.value.length)
 
 // 后端 errors 可能是 String[]（老格式 "第X行：原因"）或 Object[]（新格式 {lineNo, idCard, name, reason}）

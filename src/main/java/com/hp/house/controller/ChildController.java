@@ -3,6 +3,7 @@ package com.hp.house.controller;
 import com.hp.house.entity.ChildInfo;
 import com.hp.house.service.ChildInfoService;
 import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -188,18 +189,34 @@ public class ChildController {
     private ResponseEntity<byte[]> buildExcel(List<ChildInfo> data, String sheetName, boolean isTemplate) {
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet(sheetName);
-            CellStyle headerStyle = workbook.createCellStyle();
-            Font headerFont = workbook.createFont();
-            headerFont.setBold(true);
-            headerStyle.setFont(headerFont);
-            headerStyle.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
-            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            // 表头样式：普通列灰色、必填列（身份证号=col1、儿童类别=col3、发放状态=col10）红色
+            CellStyle normalHeader = workbook.createCellStyle();
+            Font normalFont = workbook.createFont();
+            normalFont.setBold(true);
+            normalHeader.setFont(normalFont);
+            normalHeader.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
+            normalHeader.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            CellStyle redHeader = workbook.createCellStyle();
+            org.apache.poi.xssf.usermodel.XSSFFont redFont = (org.apache.poi.xssf.usermodel.XSSFFont) workbook.createFont();
+            redFont.setBold(true);
+            redFont.setColor(new XSSFColor(new byte[]{(byte) 0xFF, 0x00, 0x00}, null));
+            redHeader.setFont(redFont);
+            ((org.apache.poi.xssf.usermodel.XSSFCellStyle) redHeader).setFillForegroundColor(
+                new XSSFColor(new byte[]{(byte) 0xDD, 0x1E, 0x1E}, null));
+            redHeader.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            // 必填列索引：身份证号[1]、儿童类别[3]、发放状态[10]
+            int[] requiredCols = {1, 3, 10};
 
             Row headerRow = sheet.createRow(0);
             for (int i = 0; i < CHILD_HEADERS.length; i++) {
                 Cell cell = headerRow.createCell(i);
                 cell.setCellValue(CHILD_HEADERS[i]);
-                cell.setCellStyle(headerStyle);
+                boolean isReq = false;
+                for (int rc : requiredCols) if (rc == i) { isReq = true; break; }
+                cell.setCellStyle(isReq ? redHeader : normalHeader);
             }
 
             int rowIdx = 1;
@@ -254,7 +271,8 @@ public class ChildController {
             response.put("success", true);
             response.putAll(stat);
             response.put("message", "读取 " + stat.get("total") + " 行：新增 " + stat.get("inserted")
-                    + "，跳过 " + stat.get("skipped") + "，失败 " + stat.get("failed"));
+                    + "，覆盖 " + stat.get("updated") + "，跳过 " + stat.get("skipped")
+                    + "，失败 " + stat.get("failed"));
             return ResponseEntity.ok(response);
         } catch (IOException e) {
             response.put("success", false);

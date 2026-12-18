@@ -3,6 +3,7 @@ package com.hp.house.service;
 import com.hp.house.entity.ChildInfo;
 import com.hp.house.entity.Household;
 import com.hp.house.mapper.ChildInfoMapper;
+import com.hp.house.mapper.HouseholdMapper;
 import com.hp.house.util.ExcelDateUtil;
 import org.apache.poi.ss.usermodel.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,7 @@ public class ChildInfoService {
 
     @Autowired private ChildInfoMapper childInfoMapper;
     @Autowired private RoleSyncService roleSyncService;
+    @Autowired private HouseholdMapper householdMapper;
 
     private static final String GU = "孤儿";
     private static final String WF = "事实无人抚养";
@@ -126,13 +128,13 @@ public class ChildInfoService {
     @Transactional
     public Map<String, Object> importFromExcel(MultipartFile file) throws IOException {
         List<String> errors = new ArrayList<>();
-        int total = 0, inserted = 0, skipped = 0, failed = 0;
+        List<Map<String, String>> overwriteList = new ArrayList<>();
+        List<Map<String, String>> skipList = new ArrayList<>();
+        int total = 0, inserted = 0, updated = 0, skipped = 0, failed = 0;
         try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
             Sheet sheet = workbook.getSheetAt(0);
             if (sheet == null || sheet.getRow(0) == null) {
-                Map<String, Object> r = new HashMap<>();
-                r.put("total", 0); r.put("inserted", 0); r.put("skipped", 0); r.put("failed", 0); r.put("errors", errors);
-                return r;
+                return buildImportResult(0, 0, 0, 0, 0, errors, overwriteList, skipList);
             }
             Row header = sheet.getRow(0);
             Map<String, Integer> col = new HashMap<>();
@@ -148,6 +150,13 @@ public class ChildInfoService {
                 if (idCard == null || idCard.trim().isEmpty()) continue;
                 total++;
 
+                // 展示用：反查 household 拿姓名（Excel 没填的情况）
+                String excelName = cellString(row.getCell(intOrNeg(col.get("姓名"))));
+                String displayName = (excelName != null && !excelName.trim().isEmpty())
+                        ? excelName.trim()
+                        : (householdMapper.findByIdCard(idCard.trim()) != null
+                            ? householdMapper.findByIdCard(idCard.trim()).getName() : "");
+
                 ChildInfo c = new ChildInfo();
                 c.setIdCard(idCard.trim());
                 c.setChildCategory(cellString(row.getCell(intOrNeg(col.get("儿童类别")))));
@@ -162,11 +171,36 @@ public class ChildInfoService {
                 c.setSchoolStatus(cellString(row.getCell(intOrNeg(col.get("就读状态")))));
                 c.setRemark(cellString(row.getCell(intOrNeg(col.get("备注")))));
                 try {
-                    if (childInfoMapper.insert(c) > 0) {
-                        inserted++;
-                        syncBothRoles(c.getIdCard(), c.getChildCategory(), c.getSubsidyStatus());
+                    ChildInfo existing = childInfoMapper.findByIdCard(c.getIdCard());
+                    if (existing != null) {
+                        // 已存在 → 覆盖更新
+                        c.setId(existing.getId());
+                        if (childInfoMapper.update(c) > 0) {
+                            updated++;
+                            syncBothRoles(c.getIdCard(), c.getChildCategory(), c.getSubsidyStatus());
+                            if (overwriteList.size() < 50) {
+                                Map<String, String> item = new LinkedHashMap<>();
+                                item.put("lineNo", String.valueOf(lineNo));
+                                item.put("idCard", idCard.trim());
+                                item.put("name", displayName);
+                                item.put("category", c.getChildCategory() != null ? c.getChildCategory() : "");
+                                item.put("status", c.getSubsidyStatus() != null ? c.getSubsidyStatus() : "");
+                                item.put("reason", "已有档案，已覆盖更新");
+                                overwriteList.add(item);
+                            }
+                        } else {
+                            skipped++;
+                            addSkipItem(skipList, lineNo, idCard, displayName, c, "更新失败");
+                        }
                     } else {
-                        skipped++;
+                        // 不存在 → 新增
+                        if (childInfoMapper.insert(c) > 0) {
+                            inserted++;
+                            syncBothRoles(c.getIdCard(), c.getChildCategory(), c.getSubsidyStatus());
+                        } else {
+                            skipped++;
+                            addSkipItem(skipList, lineNo, idCard, displayName, c, "新增失败");
+                        }
                     }
                 } catch (Exception ex) {
                     failed++;
@@ -176,8 +210,37 @@ public class ChildInfoService {
         } catch (Exception e) {
             throw new IOException("Excel 解析失败: " + e.getMessage(), e);
         }
+        return buildImportResult(total, inserted, updated, skipped, failed, errors, overwriteList, skipList);
+    }
+
+    private void addSkipItem(List<Map<String, String>> skipList, int lineNo, String idCard,
+                              String name, ChildInfo c, String reason) {
+        if (skipList.size() >= 50) return;
+        Map<String, String> item = new LinkedHashMap<>();
+        item.put("lineNo", String.valueOf(lineNo));
+        item.put("idCard", idCard.trim());
+        item.put("name", name);
+        item.put("category", c.getChildCategory() != null ? c.getChildCategory() : "");
+        item.put("status", c.getSubsidyStatus() != null ? c.getSubsidyStatus() : "");
+        item.put("reason", reason);
+        skipList.add(item);
+    }
+
+    private Map<String, Object> buildImportResult(int total, int inserted, int updated, int skipped,
+                                                   int failed, List<String> errors,
+                                                   List<Map<String, String>> overwriteList,
+                                                   List<Map<String, String>> skipList) {
         Map<String, Object> r = new HashMap<>();
-        r.put("total", total); r.put("inserted", inserted); r.put("skipped", skipped); r.put("failed", failed); r.put("errors", errors);
+        r.put("total", total);
+        r.put("inserted", inserted);
+        r.put("updated", updated);
+        r.put("skipped", skipped);
+        r.put("failed", failed);
+        r.put("errors", errors);
+        r.put("overwriteTotal", updated);
+        r.put("overwriteList", overwriteList);
+        r.put("skipTotal", skipped);
+        r.put("skipList", skipList);
         return r;
     }
 
