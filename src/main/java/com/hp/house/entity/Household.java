@@ -1,5 +1,6 @@
 package com.hp.house.entity;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 import java.time.LocalDate;
 
@@ -34,6 +35,7 @@ public class Household {
     private Integer age;
 
     /** 出生日期（权威字段，年龄由它动态计算；新生儿无身份证也能存） */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private LocalDate birthDate;
 
     /** 组别（如：一组、二组等） */
@@ -67,6 +69,7 @@ public class Household {
     private String remark;
 
     /** 死亡日期（如果状态为死亡） */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private LocalDate deathDate;
 
     /** 参保类型（职工医保/居民医保等） */

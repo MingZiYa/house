@@ -27,13 +27,13 @@
         <el-col :span="12"><el-form-item label="出生日期"><el-date-picker v-model="form.birthDate" type="date" value-format="YYYY-MM-DD" :disabled="editing && !!form.birthDate" />
           <div class="auto-tip">
             <span v-if="autoFilled">已按身份证识别：{{ form.birthDate }} · {{ form.age }} 岁</span>
-            <span v-else>输入满 15/18 位后自动识别；新生儿无身份证可手工选</span>
+            <span v-else>输入满 15/18 位身份证号后自动识别；新生儿/无身份证可手工选择或留空</span>
           </div>
         </el-form-item></el-col>
         <el-col :span="12"><el-form-item label="组别">
           <el-select v-model="form.group" clearable><el-option v-for="g in options.groups" :key="g" :label="g" :value="g" /></el-select>
         </el-form-item></el-col>
-        <el-col :span="12"><el-form-item label="手机号" prop="phone"><el-input v-model="form.phone" maxlength="11" /></el-form-item></el-col>
+        <el-col :span="12"><el-form-item label="手机号" prop="phone"><el-input v-model="form.phone" maxlength="15" @input="v => form.phone = autoGroupPhone(v)" /></el-form-item></el-col>
         <el-col :span="12"><el-form-item label="参保类型">
           <el-select v-model="form.insuranceType" clearable :disabled="isDeath">
             <el-option label="职工医保" value="职工医保" /><el-option label="居民医保" value="居民医保" />
@@ -147,13 +147,20 @@ const rules = reactive({
 const isDeath = computed(() => ['死亡', '去世', '身故'].some((k) => (form.status || '').includes(k)))
 const autoFilled = ref(false)
 
+function autoGroupPhone(val) {
+  const digits = (val || '').replace(/[^0-9]/g, '').slice(0, 11)
+  if (digits.length <= 3) return digits
+  if (digits.length <= 7) return digits.slice(0, 3) + ' ' + digits.slice(3)
+  return digits.slice(0, 3) + ' ' + digits.slice(3, 7) + ' ' + digits.slice(7)
+}
+
 function splitRoles(s) { return (s || '').split(',').map((x) => x.trim()).filter(Boolean) }
 
 function ageFromIdCard(idCard) {
   const s = String(idCard || '').trim()
   let y, m, d
-  if (s.length === 18)      { y = +s.substr(6, 4); m = +s.substr(10, 2); d = +s.substr(14, 2) }
-  else if (s.length === 15) { y = 1900 + +s.substr(6, 2); m = +s.substr(8, 2); d = +s.substr(10, 2) }
+  if (s.length === 18)      { y = +s.substr(6, 4); m = +s.substr(10, 2); d = +s.substr(12, 2) }
+  else if (s.length === 15) { y = 1900 + +s.substr(6, 2); m = +s.substr(8, 2);  d = +s.substr(10, 2) }
   else return null
   const b = new Date(y, m - 1, d)
   if (isNaN(b.getTime())) return null
@@ -175,11 +182,12 @@ function genderFromIdCard(idCard) {
 function birthFromIdCard(idCard) {
   const s = String(idCard || '').trim()
   let y, m, d
-  if (s.length === 18)      { y = +s.substr(6, 4); m = +s.substr(10, 2); d = +s.substr(14, 2) }
-  else if (s.length === 15) { y = 1900 + +s.substr(6, 2); m = +s.substr(8, 2); d = +s.substr(10, 2) }
+  if (s.length === 18)      { y = +s.substr(6, 4); m = +s.substr(10, 2); d = +s.substr(12, 2) }
+  else if (s.length === 15) { y = 1900 + +s.substr(6, 2); m = +s.substr(8, 2);  d = +s.substr(10, 2) }
   else return null
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null
   const b = new Date(y, m - 1, d)
-  if (isNaN(b.getTime())) return null
+  if (b.getFullYear() !== y || b.getMonth() !== m - 1 || b.getDate() !== d) return null
   return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`
 }
 function fillFromIdCard(v) {
@@ -202,6 +210,7 @@ watch(() => props.modelValue, (v) => {
   if (props.row) {
     Object.assign(form, props.row)
     roleList.value = splitRoles(props.row.roles)
+    if (form.phone) form.phone = autoGroupPhone(form.phone)
   }
   nextTick(() => formRef.value && formRef.value.clearValidate())
 })
@@ -211,7 +220,16 @@ async function save() {
     try { await formRef.value.validate() } catch { return ElMessage.warning('请先修正表单中的错误') }
   }
   const payload = { ...form }
+  // LocalDate 字段：空字符串统一转 null，避免 Jackson 反序列化报错
+  if (!payload.birthDate || payload.birthDate === '') payload.birthDate = null
+  if (!payload.deathDate || payload.deathDate === '') payload.deathDate = null
   if (!isDeath.value) payload.deathDate = null
+  // 提交前清洗手机号：去掉分组空格、横杠、+86 前缀
+  if (payload.phone) {
+    let clean = payload.phone.replace(/[^0-9]/g, '')
+    if (clean.startsWith('86') && clean.length >= 13) clean = clean.substring(2)
+    payload.phone = clean.length === 11 ? clean : ''
+  }
   ALL_ROLES.forEach((label) => { payload[ROLE_FIELDS[label]] = roleList.value.includes(label) ? 1 : 0 })
   payload.roles = roleList.value.join(',')
   if (!payload.id) delete payload.id

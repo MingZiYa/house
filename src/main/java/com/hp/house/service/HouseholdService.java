@@ -330,7 +330,14 @@ public class HouseholdService {
         if (h.getRegion()      != null && h.getRegion().trim().isEmpty())      h.setRegion(null);
         if (h.getTown()        != null && h.getTown().trim().isEmpty())        h.setTown(null);
         if (h.getDetail()      != null && h.getDetail().trim().isEmpty())      h.setDetail(null);
-        if (h.getPhone()       != null && h.getPhone().trim().isEmpty())       h.setPhone(null);
+        if (h.getPhone() != null && h.getPhone().trim().isEmpty()) {
+            h.setPhone(null);
+        } else if (h.getPhone() != null) {
+            // 清洗手机号：去掉空格/横杠/括号/+86 等前缀
+            String cleaned = h.getPhone().replaceAll("[^0-9]", "");
+            if (cleaned.startsWith("86") && cleaned.length() >= 13) cleaned = cleaned.substring(2);
+            h.setPhone(cleaned.isEmpty() ? null : cleaned);
+        }
         if (h.getIdCard()      != null && h.getIdCard().trim().isEmpty())      h.setIdCard(null);
         if (h.getStatus()      != null && h.getStatus().trim().isEmpty())      h.setStatus(null);
         // 状态标准化：把历史脏值（外嫁/迁出/服刑等自由文本）归到 10 个标准枚举

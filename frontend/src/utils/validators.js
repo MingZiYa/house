@@ -19,11 +19,13 @@ export const idCardRule = {
   trigger: 'blur'
 }
 
-// 手机号：可选，填了才校验格式
+// 手机号：可选，填了才校验格式；先清洗空格/横杠/+86 前缀再校验
 export const phoneRule = {
   validator(rule, value, cb) {
     if (!value) return cb()
-    if (!PHONE_RE.test(value)) return cb(new Error('手机号格式不正确'))
+    let clean = String(value).replace(/[^0-9]/g, '')
+    if (clean.startsWith('86') && clean.length >= 13) clean = clean.substring(2)
+    if (!PHONE_RE.test(clean)) return cb(new Error('手机号格式不正确'))
     cb()
   },
   trigger: 'blur'

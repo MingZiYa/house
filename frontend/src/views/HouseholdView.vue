@@ -152,11 +152,11 @@
           </template>
         </el-table-column>
         <el-table-column prop="group" label="组别" width="90" />
-        <el-table-column label="电话" width="150" align="center">
+        <el-table-column label="电话" width="170" align="center">
           <template #default="{ row }">
             <span class="copy-cell">
               <el-tag v-if="row.phone" :class="{ clickable: canEdit }" type="info" effect="plain"
-                      @click="canEdit && openPhone(row)">{{ row.phone }}</el-tag>
+                      @click="canEdit && openPhone(row)">{{ formatPhone(row.phone) }}</el-tag>
               <span v-else :class="canEdit ? 'clickable phone-empty' : 'phone-empty'"
                     @click="canEdit && openPhone(row)">—</span>
               <el-tooltip v-if="row.phone" :content="copied['ph:' + row.id] ? '已复制到剪贴板' : '复制手机号'" placement="top">
@@ -223,7 +223,13 @@
 
     <!-- 快速编辑：联系电话 -->
     <el-dialog v-model="phoneVisible" title="修改联系电话" width="360px">
-      <el-input v-model="phoneValue" maxlength="11" placeholder="11 位手机号，留空则清空" />
+      <el-input v-model="phoneValue" maxlength="15" placeholder="手机号" @input="v => phoneValue = autoGroupPhone(v)" />
+      <div v-if="phoneDigits > 0" style="font-size:12px;color:#909399;margin-top:6px">
+        已输入
+        <span :style="{ color: phoneDigits === 11 ? '#67c23a' : '#e6a23c', fontWeight: 600 }">{{ phoneDigits }}</span>
+        位数字
+        <span v-if="phoneDigits < 11" style="color:#e6a23c">（还差 {{ 11 - phoneDigits }} 位）</span>
+      </div>
       <template #footer>
         <el-button @click="phoneVisible = false">取消</el-button>
         <el-button type="primary" @click="savePhone">保存</el-button>
@@ -513,13 +519,30 @@ async function saveRelation() {
   } catch { /* 用户取消 */ }
 }
 
+// ===== 手机号格式化：纯 11 位 → 易读格式 138 1234 5678 =====
+function formatPhone(p) {
+  if (!p) return ''
+  const digits = p.replace(/[^0-9]/g, '')
+  if (digits.length === 11) return digits.slice(0, 3) + ' ' + digits.slice(3, 7) + ' ' + digits.slice(7)
+  return p  // 非标准长度原样返回
+}
+
 // ===== 电话快速编辑 =====
 const phoneVisible = ref(false)
 const phoneValue = ref('')
 const phoneRow = ref({})
-function openPhone(row) { phoneRow.value = row; phoneValue.value = row.phone || ''; phoneVisible.value = true }
+const phoneDigits = computed(() => (phoneValue.value || '').replace(/[^0-9]/g, '').length)
+function autoGroupPhone(val) {
+  const digits = (val || '').replace(/[^0-9]/g, '').slice(0, 11)
+  if (digits.length <= 3) return digits
+  if (digits.length <= 7) return digits.slice(0, 3) + ' ' + digits.slice(3)
+  return digits.slice(0, 3) + ' ' + digits.slice(3, 7) + ' ' + digits.slice(7)
+}
+function openPhone(row) { phoneRow.value = row; phoneValue.value = row.phone ? autoGroupPhone(row.phone) : ''; phoneVisible.value = true }
 async function savePhone() {
-  const v = (phoneValue.value || '').trim()
+  // 先清洗：去掉空格/横杠/括号/+86 前缀
+  let v = (phoneValue.value || '').replace(/[^0-9]/g, '')
+  if (v.startsWith('86') && v.length >= 13) v = v.substring(2)
   if (v && !/^1[3-9]\d{9}$/.test(v)) return ElMessage.warning('手机号格式不正确')
   try {
     await api.updatePhone({ idCard: phoneRow.value.idCard, phone: v })

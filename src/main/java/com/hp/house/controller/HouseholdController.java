@@ -338,12 +338,20 @@ public class HouseholdController {
                 response.put("message", "姓名不能为空");
                 return ResponseEntity.badRequest().body(response);
             }
-            String phone = household.getPhone();
-            if (phone != null && !phone.isEmpty() && !phone.matches("^1[3-9]\\d{9}$")) {
+            // 清洗手机号：去掉空格、横杠、括号、+、国家码前缀，只保留数字
+            String phoneRaw = household.getPhone();
+            String phone = null;
+            if (phoneRaw != null && !phoneRaw.isEmpty()) {
+                phone = phoneRaw.replaceAll("[^0-9]", "");
+                if (phone.startsWith("86") && phone.length() >= 13) phone = phone.substring(2);
+                if (phone.isEmpty()) phone = null;
+            }
+            if (phone != null && !phone.matches("^1[3-9]\\d{9}$")) {
                 response.put("success", false);
                 response.put("message", "手机号格式不正确");
                 return ResponseEntity.badRequest().body(response);
             }
+            household.setPhone(phone);
 
             // ★ 编辑流程不允许改「与户主关系」：即使请求体带了 relation 也强制置空，交给 mapper <if> 跳过
             household.setRelation(null);
@@ -456,7 +464,10 @@ public class HouseholdController {
         Map<String, Object> response = new HashMap<>();
         try {
             String idCard = params.get("idCard") == null ? null : String.valueOf(params.get("idCard")).trim();
-            String phone  = params.get("phone")  == null ? "" : String.valueOf(params.get("phone")).trim();
+            String phoneRaw = params.get("phone") == null ? "" : String.valueOf(params.get("phone")).trim();
+            // 清洗：去掉空格、横杠、括号、+、国家码前缀，只保留数字
+            String phone = phoneRaw.replaceAll("[^0-9]", "");
+            if (phone.startsWith("86") && phone.length() >= 13) phone = phone.substring(2);
             if (idCard == null || idCard.isEmpty()) {
                 response.put("success", false); response.put("message", "缺少身份证号");
                 return ResponseEntity.badRequest().body(response);
