@@ -51,7 +51,7 @@
         <div v-if="!hasDeathData" class="empty-tip">暂无死亡未核销记录</div>
       </div>
 
-      <el-table v-else :data="filteredDetailRows" border stripe size="small" max-height="500">>
+      <el-table v-else :data="filteredDetailRows" border stripe size="small" max-height="500">
         <template v-if="active === 'gaoling_underage'">
           <el-table-column prop="name" label="姓名" width="100" />
           <el-table-column prop="idCard" label="身份证" width="200" />
@@ -172,6 +172,32 @@
           <el-table-column label="操作" width="100" align="center">
             <template #default="{ row }">
               <el-button link type="primary" size="small" @click="goFix('/household', row)">去合并</el-button>
+            </template>
+          </el-table-column>
+        </template>
+
+        <template v-else-if="active === 'newborn_household_incomplete'">
+          <el-table-column prop="name" label="姓名" width="100" />
+          <el-table-column prop="gender" label="性别" width="60" align="center" />
+          <el-table-column prop="birthDate" label="出生日期" width="120" />
+          <el-table-column prop="idCard" label="身份证" width="200">
+            <template #default="{ row }">
+              <span v-if="row.idCard">{{ row.idCard }}</span>
+              <span v-else style="color:#f59e0b">未办理</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="householdNo" label="户号" width="120" />
+          <el-table-column prop="groupName" label="组别" width="100" />
+          <el-table-column prop="phone" label="联系电话" width="130">
+            <template #default="{ row }">
+              <span v-if="row.phone">{{ row.phone }}</span>
+              <span v-else style="color:#f59e0b">未填写</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="address" label="住址" min-width="160" show-overflow-tooltip />
+          <el-table-column label="操作" width="120" align="center">
+            <template #default="{ row }">
+              <el-button link type="primary" size="small" @click="goFix('/household', row)">去完善</el-button>
             </template>
           </el-table-column>
         </template>
